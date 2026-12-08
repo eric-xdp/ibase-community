@@ -12,10 +12,10 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PLUGIN_BUSINESS_DOMAINS } from '../src/runtime.mjs';
 
 const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
@@ -1266,8 +1266,16 @@ async function main() {
   fail(`Unknown command: ${cmd}`);
 }
 
-const isEntry = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isEntry) {
+function isMainEntry() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(path.resolve(process.argv[1]));
+  } catch {
+    return import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+  }
+}
+
+if (isMainEntry()) {
   main().catch(err => {
     console.error(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
