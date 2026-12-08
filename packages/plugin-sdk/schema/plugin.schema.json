@@ -1,0 +1,417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ibase.dev/schemas/plugin.v2.2.schema.json",
+  "title": "Ibase Business Plugin Manifest (Spec v2.2+)",
+  "description": "Declarative manifest schema for Ibase L1 business plugins (plugin.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "category",
+    "distribution",
+    "required",
+    "compatibility",
+    "capabilities"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Optional JSON Schema reference for IDE autocomplete and validation."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+      "description": "Stable lowercase plugin identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Human-readable display name."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["business", "agent", "skill", "mcp"],
+      "description": "Orthogonal extension category. Spec v2 app-level plugins MUST use 'business'."
+    },
+    "distribution": {
+      "type": "string",
+      "enum": ["builtin", "market"]
+    },
+    "required": {
+      "type": "boolean",
+      "description": "Only builtin plugins may set required: true."
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "piVersion", "platforms"],
+      "properties": {
+        "contractVersion": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "piVersion": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
+        },
+        "minHostVersion": {
+          "type": "string",
+          "description": "Optional minimum Ibase desktop client SemVer required by this plugin.",
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
+        },
+        "platforms": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["win32", "darwin", "linux"]
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    },
+    "changelog": {
+      "type": "string",
+      "maxLength": 16000
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "schemaVersion"],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["kv", "sqlite", "both"]
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "loginUrl"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "loginUrl": {
+            "type": "string",
+            "pattern": "^https://",
+            "maxLength": 2048
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          },
+          "accountField": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "tenantField": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry", "actions"],
+      "properties": {
+        "entry": {
+          "type": "string",
+          "pattern": "\\.(?:mjs|cjs|js)$"
+        },
+        "idleTimeoutMs": {
+          "type": "integer",
+          "minimum": 5000,
+          "maximum": 3600000
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": ["on-demand", "daemon"]
+        },
+        "remote": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "controls": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": ["session", "interaction", "scheduler", "plugin", "channel_secrets"]
+              }
+            },
+            "events": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "notification",
+                  "task_progress",
+                  "approval_request",
+                  "approval_resolved",
+                  "question_request",
+                  "question_resolved",
+                  "session_snapshot"
+                ]
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "title", "sideEffect"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "sideEffect": {
+                "type": "string",
+                "enum": ["read", "write"]
+              },
+              "exposure": {
+                "type": "string",
+                "enum": ["agent", "ui-only"],
+                "default": "agent",
+                "description": "'ui-only' restricts the action strictly to this plugin's isolated UI."
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 240
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 5000,
+                "maximum": 300000
+              },
+              "inputSchema": {
+                "type": "object",
+                "description": "JSON Schema enforced by the host in invokeAction before subprocess launch or write approval."
+              },
+              "outputSchema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pages": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "entry", "placement"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "entry": { "type": "string", "pattern": "\\.html$" },
+              "icon": { "$ref": "#/$defs/iconName" },
+              "iconTone": { "$ref": "#/$defs/iconTone" },
+              "placement": { "type": "string", "enum": ["main", "dock", "settings"] }
+            }
+          }
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "slot", "label", "action"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "sidebar.nav.plugins",
+                  "header.actions",
+                  "main.pluginPage",
+                  "home.cards",
+                  "composer.toolbar",
+                  "composer.context",
+                  "conversation.header",
+                  "message.actions",
+                  "dock.tabs",
+                  "workspace.item.actions",
+                  "tasks.actions",
+                  "settings.sections"
+                ]
+              },
+              "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "description": { "type": "string", "maxLength": 200 },
+              "icon": { "$ref": "#/$defs/iconName" },
+              "iconTone": { "$ref": "#/$defs/iconTone" },
+              "order": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+              "when": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "view": { "type": "array", "items": { "type": "string" } },
+                  "requiresConnection": { "type": "boolean" },
+                  "hasWorkspace": { "type": "boolean" },
+                  "hasMessage": { "type": "boolean" }
+                }
+              },
+              "action": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["openPage", "openDockTab", "openBrowserUrl", "prefillPrompt", "invokeOperation", "openSettings"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "widgets": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "kind", "action"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "description": { "type": "string", "maxLength": 160 },
+              "kind": { "type": "string", "enum": ["metric", "list", "table", "chart", "actions"] },
+              "domain": { "type": "string", "enum": ["ecommerce", "office", "knowledge", "dev", "general"] },
+              "defaultSpan": { "type": "string", "enum": ["sm", "md", "lg"] },
+              "icon": { "$ref": "#/$defs/iconName" },
+              "iconTone": { "$ref": "#/$defs/iconTone" },
+              "action": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+              "params": { "type": "object" },
+              "refreshTtlSeconds": { "type": "integer", "minimum": 15, "maximum": 86400 },
+              "drillPageId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }
+            }
+          }
+        }
+      }
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "emits": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$" }
+            },
+            "consumes": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$" }
+            }
+          }
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "exports": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "action", "title"],
+                "properties": {
+                  "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$" },
+                  "action": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+                  "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "access": { "type": "string", "enum": ["read", "write"], "default": "read" },
+                  "description": { "type": "string", "maxLength": 240 }
+                }
+              }
+            },
+            "consumes": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "iconTone": {
+      "type": "string",
+      "enum": ["neutral", "blue", "gold", "mint", "coral"]
+    },
+    "iconName": {
+      "type": "string",
+      "enum": [
+        "plug", "layers", "layout-grid", "panel-right", "sliders-horizontal", "wrench", "sparkles", "compass", "bookmark", "star",
+        "store", "shopping-bag", "shopping-cart", "package", "truck", "receipt", "wallet", "credit-card", "tag", "percent",
+        "chart-bar", "chart-line", "chart-pie", "table", "database", "activity", "gauge", "trending-up",
+        "file-text", "file-spreadsheet", "folder-open", "mail", "message-square", "clipboard-list",
+        "globe", "link-2", "refresh-cw", "calendar", "clock", "shield-check"
+      ]
+    }
+  }
+}

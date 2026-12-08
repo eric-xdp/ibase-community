@@ -1,0 +1,51 @@
+{
+  "name": "@ibase/plugin-sdk",
+  "version": "2.2.0",
+  "description": "Zero-dependency official contract SDK, JSON Schema, offline Node 24 test harness, and CLI for Ibase Spec v2.2+ business plugins.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "ibase-plugin": "./bin/ibase-plugin.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/runtime.d.ts",
+      "import": "./src/runtime.mjs"
+    },
+    "./runtime": {
+      "types": "./types/runtime.d.ts",
+      "import": "./src/runtime.mjs"
+    },
+    "./testing": {
+      "types": "./types/testing.d.ts",
+      "import": "./src/testing.mjs"
+    },
+    "./i18n": {
+      "types": "./types/ibase-i18n.d.ts",
+      "import": "./src/i18n.js"
+    },
+    "./schema/plugin.schema.json": "./schema/plugin.schema.json",
+    "./contracts/ecommerce.v1.json": "./contracts/ecommerce.v1.json"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "bin/",
+    "contracts/",
+    "schema/",
+    "src/",
+    "types/"
+  ],
+  "keywords": [
+    "ibase",
+    "ibase-plugin",
+    "plugin-sdk",
+    "spec-v2"
+  ]
+}

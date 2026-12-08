@@ -1,0 +1,778 @@
+{
+  "contract": "ecommerce",
+  "version": "1.0.0",
+  "domain": "ecommerce",
+  "updatedAt": "2026-12-08",
+  "signals": [
+    {
+      "topic": "ecom.inventory.low",
+      "description": "ERP 或仓储插件检测到商品可用库存低于安全阈值时发出的低库存告警轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["skuId", "availableQty"],
+        "properties": {
+          "connectionId": { "type": "string", "maxLength": 128 },
+          "tenantId": { "type": "string", "maxLength": 64 },
+          "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "iId": { "type": "string", "maxLength": 128 },
+          "outerId": { "type": "string", "maxLength": 128 },
+          "name": { "type": "string", "maxLength": 200 },
+          "warehouseId": { "type": "string", "maxLength": 64 },
+          "availableQty": { "type": "number" },
+          "availableStock": { "type": "number" },
+          "lockQty": { "type": "number" },
+          "onWayQty": { "type": "number" },
+          "safetyStock": { "type": "number" },
+          "threshold": { "type": "number" },
+          "daysOfSupply": { "type": ["number", "null"] },
+          "shopId": { "type": "string", "maxLength": 64 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.inventory.restocked",
+      "description": "商品补货入库后恢复安全库存的轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["skuId", "availableQty"],
+        "properties": {
+          "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "availableQty": { "type": "number" },
+          "shopId": { "type": "string", "maxLength": 64 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.item.listed",
+      "description": "商品完成单品或批次新建上架后的通知轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "properties": {
+          "runId": { "type": "string", "maxLength": 128 },
+          "connectionId": { "type": "string", "maxLength": 128 },
+          "bundleId": { "type": "string", "maxLength": 128 },
+          "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "outerId": { "type": "string", "maxLength": 128 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "status": { "type": "string", "maxLength": 32 },
+          "publishedCount": { "type": "integer", "minimum": 0 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "listingItemId": { "type": "string" },
+                "sourceItemId": { "type": "string" },
+                "taobaoItemId": { "type": "string" },
+                "title": { "type": "string" },
+                "price": { "type": "number" }
+              }
+            }
+          },
+          "listedAt": { "type": "string", "maxLength": 64 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.alert.raised",
+      "description": "店铺经营/投放/订单巡检命中异常规则时发出的通用告警轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["alertCode", "severity", "summary"],
+        "properties": {
+          "alertCode": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 280 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "entityId": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.order.anomaly",
+      "description": "订单履约异常（超期未发、地址异常、退款激增等）轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["orderId", "anomalyType"],
+        "properties": {
+          "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "anomalyType": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "summary": { "type": "string", "maxLength": 280 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.orders.pending_overdue",
+      "description": "ERP 检测到待发货订单超过约定发货时限时发出的超期预警轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["overdueCount", "overdueHours"],
+        "properties": {
+          "connectionId": { "type": "string", "maxLength": 128 },
+          "tenantId": { "type": "string", "maxLength": 64 },
+          "overdueCount": { "type": "integer", "minimum": 1 },
+          "overdueHours": { "type": "integer", "minimum": 1 },
+          "sampleOrderIds": { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+          "blockSummary": { "type": "object" }
+        }
+      }
+    },
+    {
+      "topic": "ecom.order.synced",
+      "description": "订单完成增量同步后发出的轻信号，供下游运营套件刷新聚合投影",
+      "payloadSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "maxLength": 128 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "syncedCount": { "type": "integer", "minimum": 0 },
+          "syncedAt": { "type": "string", "maxLength": 64 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.bundle.ready",
+      "description": "上游素材/选品插件生成符合 EcomProductBundleV1 规范的商品素材包后发出的就绪轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["bundleId"],
+        "properties": {
+          "bundleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "sourcePluginId": { "type": "string", "maxLength": 100 },
+          "itemCount": { "type": "integer", "minimum": 0 },
+          "summary": { "type": "string", "maxLength": 280 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.campaign.alert",
+      "description": "推广计划巡检或规则评估触发投放异常（高耗低投、预算告急、断货风险等）时发出的告警轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["ruleId", "bizCode"],
+        "properties": {
+          "ruleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "ruleName": { "type": "string", "maxLength": 120 },
+          "bizCode": { "type": "string", "maxLength": 64 },
+          "targetId": { "type": "string", "maxLength": 128 },
+          "campaignId": { "type": "string", "maxLength": 128 },
+          "connectionId": { "type": "string", "maxLength": 128 },
+          "summary": { "type": "string", "maxLength": 280 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.rule.triggered",
+      "description": "运营规则命中并完成确定性动作执行后广播的规则触发轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["ruleId", "ruleName"],
+        "properties": {
+          "ruleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "ruleName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "bizCode": { "type": "string", "maxLength": 64 },
+          "scene": { "type": "string", "maxLength": 64 },
+          "monitorType": { "type": "string", "maxLength": 32 },
+          "campaignId": { "type": "string", "maxLength": 128 },
+          "actionsCount": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    {
+      "topic": "ecom.shop.auth_expired",
+      "description": "店铺商家会话或开放平台登录态失效并触发硬熔断时发出的轻信号",
+      "payloadSchema": {
+        "type": "object",
+        "required": ["connectionId", "reason"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "detectedAt": { "type": "string", "maxLength": 64 }
+        }
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "ecom.shops.read",
+      "access": "read",
+      "description": "只读查询 ERP 已授权管理的全部电商店铺清单（shopId、shopName 与所属连接）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "allConnections": { "type": "boolean" },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] }
+        }
+      }
+    },
+    {
+      "name": "ecom.inventory.read",
+      "access": "read",
+      "description": "按 SKU/款式编码或修改时间窗只读查询当前实际、锁定、可售与在途库存",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "skuIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "iIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "onlyLowStock": { "type": "boolean" },
+          "safetyStock": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+          "lowStockThreshold": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "page": { "type": "integer", "minimum": 1 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.orders.read",
+      "access": "read",
+      "description": "按时间窗口、店铺、单号、卖家旗帜与状态只读分页查询 ERP 订单与待发货卡点",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "startTime": { "type": "string", "maxLength": 32 },
+          "endTime": { "type": "string", "maxLength": 32 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "soIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "oIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "status": { "type": "string", "maxLength": 64 },
+          "blockReason": { "type": "string", "maxLength": 32 },
+          "sellerFlags": { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+          "excludeSellerFlags": { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+          "labels": { "type": "array", "items": { "type": "string" }, "maxItems": 30 },
+          "onlyPendingBlocked": { "type": "boolean" },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "page": { "type": "integer", "minimum": 1 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.sku.lookup",
+      "access": "read",
+      "description": "按 SKU 编码、款式编码、线上商家编码或关键词只读查询普通款、组合装成分及多平台商品映射",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "skuIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "iIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "outerIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "platform": { "type": "string", "maxLength": 32 },
+          "keyword": { "type": "string", "maxLength": 128 },
+          "includeCombine": { "type": "boolean" },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.purchase.in_transit",
+      "access": "read",
+      "description": "只读查询未结案采购单的计划量、已入库量、在途余量与预计到货日期",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "skuIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "poIds": { "type": "array", "items": { "type": "string" }, "maxItems": 200 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.aftersale.read",
+      "access": "read",
+      "description": "按时间窗、线上单号或售后单号只读分页查询退货/退款/换货售后单及退仓收货状态",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "soIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "asIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "status": { "type": "string", "maxLength": 64 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.logistics.read",
+      "access": "read",
+      "description": "按时间窗、线上单号或内部单号只读查询订单发货出库记录、承运物流公司与快递单号",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "soIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "oIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "shopId": { "type": "string", "maxLength": 64 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.warehouses.read",
+      "access": "read",
+      "description": "只读查询 ERP 主仓、销退仓、分仓与云仓编码及名称列表",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.suppliers.read",
+      "access": "read",
+      "description": "按供应商编码或名称只读分页查询 ERP 供应商档案列表",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "supplierIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "names": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.mall_items.read",
+      "access": "read",
+      "description": "按款式编码、SKU 编码或修改时间只读分页查询商品款式、规格、基础成本价与类目资料",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "iIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "skuIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.purchase_in.read",
+      "access": "read",
+      "description": "按时间窗、采购单号或入库单号只读分页查询采购实际到货入库单明细",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "poIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "ioIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.purchase_out.read",
+      "access": "read",
+      "description": "按时间窗、采购退货单号或采购单号只读分页查询退回供应商的采购退货出库单",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "ioIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "poIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "status": { "type": "string", "maxLength": 32 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.sku_cost.read",
+      "access": "read",
+      "description": "只读分页查询 SKU 历史成本价与生效时间记录，供利润核算与跨平台 ROI 对账",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "skuIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+          "modifiedBegin": { "type": "string", "maxLength": 32 },
+          "modifiedEnd": { "type": "string", "maxLength": 32 },
+          "pageIndex": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 }
+        }
+      }
+    },
+    {
+      "name": "ecom.listing.read",
+      "access": "read",
+      "description": "通用商品上架快照与状态映射只读查询",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "itemId": { "type": "string" },
+          "page": { "type": "integer", "minimum": 1 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    },
+    {
+      "name": "ecom.media.bundle.read",
+      "access": "read",
+      "description": "只读读取上游商品素材/选品插件生成的 EcomProductBundleV1 商品素材包详情",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bundleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    },
+    {
+      "name": "ecom.taobao.shop.read",
+      "access": "read",
+      "description": "只读返回已绑定淘宝商家连接、会话健康状态与风控熔断冷却信息",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeRiskGate": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "ecom.taobao.campaign.read",
+      "access": "read",
+      "description": "只读返回指定淘宝店铺万相台推广计划与投放指标快照",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string" },
+          "bizCode": { "type": "string", "enum": ["onebpSearch", "onebpSite", "onebpDisplay", "onebpShortVideo", "all"] },
+          "planKind": { "type": "string", "enum": ["all", "unit_management", "product_promotion", "shop_promotion", "crowd_promotion", "content_marketing"] },
+          "promotionScene": { "type": "string", "enum": ["all", "promotion_scene_site", "promotion_scene_cost_ratio"] },
+          "shopScope": { "type": "string", "enum": ["all", "shop", "group"] },
+          "startDate": { "type": "string" },
+          "endDate": { "type": "string" },
+          "status": { "type": "string" },
+          "refresh": { "type": "boolean" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "page": { "type": "integer", "minimum": 1 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 2000 }
+        }
+      }
+    },
+    {
+      "name": "ecom.taobao.metrics.read",
+      "access": "read",
+      "description": "只读返回本地聚合的淘宝店铺与商品日/时级 GMV、花费、ROI 与退款率指标",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string" },
+          "level": { "type": "string", "enum": ["shop", "item", "campaign"] },
+          "granularity": { "type": "string", "enum": ["daily", "hourly"] },
+          "startDate": { "type": "string" },
+          "endDate": { "type": "string" },
+          "itemIds": { "type": "array", "items": { "type": "string" } },
+          "sortBy": { "type": "string" },
+          "cachePolicy": { "type": "string", "enum": ["auto", "cache-only", "force"] },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 500 }
+        }
+      }
+    },
+    {
+      "name": "ecom.taobao.listing.read",
+      "access": "read",
+      "description": "只读返回淘宝商品上架流水线批次状态与源商品到淘宝商品 ID 映射快照",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": { "type": "string" },
+          "connectionId": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    },
+    {
+      "name": "ecom.taobao.evidence.read",
+      "access": "read",
+      "description": "只读返回千牛订单+生意参谋+万相台三源 fail-closed 完整度与核对经营证据包",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string" },
+          "startDate": { "type": "string" },
+          "endDate": { "type": "string" },
+          "itemId": { "type": "string" },
+          "maxStaleMinutes": { "type": "integer", "minimum": 5, "maximum": 1440 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.order_remark.write",
+      "access": "write",
+      "description": "经用户显式授权后，按线上单号与店铺向 ERP 回写订单线下备注与运营标记（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["shopId", "soId", "remark"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "shopId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "soId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "remark": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "isAppend": { "type": "boolean" },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.sku.write",
+      "access": "write",
+      "description": "经用户显式授权后，批量向 ERP 上传或更新普通商品 SKU 基础档案（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "iId", "name"],
+              "properties": {
+                "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "iId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "costPrice": { "type": "number", "minimum": 0 },
+                "salePrice": { "type": "number", "minimum": 0 },
+                "propertiesValue": { "type": "string", "maxLength": 200 },
+                "supplierId": { "type": "string", "maxLength": 64 },
+                "enabled": { "type": "integer", "enum": [0, 1] }
+              }
+            }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.sku_cost.write",
+      "access": "write",
+      "description": "经用户显式授权后，批量将核定采购或财务成本价回写至 ERP（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "costPrice"],
+              "properties": {
+                "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "costPrice": { "type": "number", "minimum": 0 },
+                "effectiveDate": { "type": "string", "maxLength": 32 }
+              }
+            }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.purchase.write",
+      "access": "write",
+      "description": "经用户显式授权后，按供应商与 SKU 补货明细在 ERP 创建补货采购单（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["supplierId", "items"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "supplierId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "externalId": { "type": "string", "maxLength": 128 },
+          "warehouseId": { "type": "string", "maxLength": 64 },
+          "remark": { "type": "string", "maxLength": 500 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "qty"],
+              "properties": {
+                "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "qty": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+                "price": { "type": "number", "minimum": 0 },
+                "remark": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.purchase_cancel.write",
+      "access": "write",
+      "description": "经用户显式授权后，按采购单内部号列表作废未完成 ERP 采购单（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["poIds"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "poIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.purchase_in.write",
+      "access": "write",
+      "description": "经用户显式授权后，按实收验收明细在 ERP 创建采购入库单（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["supplierId", "items"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "externalId": { "type": "string", "maxLength": 128 },
+          "supplierId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "poId": { "type": "string", "maxLength": 64 },
+          "warehouseId": { "type": "string", "maxLength": 64 },
+          "warehouseType": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "isConfirm": { "type": "boolean" },
+          "remark": { "type": "string", "maxLength": 500 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "qty"],
+              "properties": {
+                "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "qty": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+                "price": { "type": "number", "minimum": 0 },
+                "remark": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.purchase_out.write",
+      "access": "write",
+      "description": "经用户显式授权后，按供应商与退回明细在 ERP 创建采购退货出库单（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["supplierId", "items"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "externalId": { "type": "string", "maxLength": 128 },
+          "supplierId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "warehouseId": { "type": "string", "maxLength": 64 },
+          "warehouseType": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "isConfirm": { "type": "boolean" },
+          "logisticsCompany": { "type": "string", "maxLength": 64 },
+          "trackingNumber": { "type": "string", "maxLength": 128 },
+          "receiverName": { "type": "string", "maxLength": 64 },
+          "receiverMobile": { "type": "string", "maxLength": 32 },
+          "receiverState": { "type": "string", "maxLength": 64 },
+          "receiverCity": { "type": "string", "maxLength": 64 },
+          "receiverDistrict": { "type": "string", "maxLength": 64 },
+          "receiverAddress": { "type": "string", "maxLength": 256 },
+          "remark": { "type": "string", "maxLength": 500 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "qty"],
+              "properties": {
+                "skuId": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "qty": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+                "price": { "type": "number", "minimum": 0 },
+                "remark": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    },
+    {
+      "name": "ecom.erp.supplier.write",
+      "access": "write",
+      "description": "经用户显式授权后，按供应商编码与名称在 ERP 新建或更新供应商档案（支持 dryRun 与幂等键）",
+      "inputSchema": {
+        "type": "object",
+        "required": ["supplierCode", "name"],
+        "properties": {
+          "connectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "supplierCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "enabled": { "type": "boolean" },
+          "contacts": { "type": "string", "maxLength": 64 },
+          "phone": { "type": "string", "maxLength": 32 },
+          "mobile": { "type": "string", "maxLength": 32 },
+          "address": { "type": "string", "maxLength": 256 },
+          "group": { "type": "string", "maxLength": 64 },
+          "remark": { "type": "string", "maxLength": 500 },
+          "dryRun": { "type": "boolean" },
+          "idempotencyKey": { "type": "string", "maxLength": 128 }
+        }
+      }
+    }
+  ]
+}

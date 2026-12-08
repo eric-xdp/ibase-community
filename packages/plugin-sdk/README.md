@@ -1,0 +1,84 @@
+# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.2+）
+
+> **设计原则（对标 Magpie / VS Code / Obsidian）**：
+> - **零客户端源码依赖**：外部开发者无需拉取或接触 `ibase-client` 源码；
+> - **绝不维护“假宿主模拟器”**：发行版 Ibase 客户端二进制本身就是唯一真运行时，通过 `Ibase.exe --dev-plugin <目录>` 原地热重载联调；
+> - **清晰的两阶段开发流**：阶段一纯 Node 24 离线编码 + 单测 + 静态门禁；阶段二安装版客户端实机热重载验收。
+
+---
+
+## 1. 快速开始（两阶段标准流程）
+
+### 阶段一：零客户端离线开发、单测与门禁（仅需 Node 24）
+
+```bash
+# 0. 团队 / 第三方开发者一键初始化完整插件工作区（含 dev.ps1/dev.sh、feed 策略模板与首个示例插件）
+ibase-plugin init-workspace ./my-plugin-workspace --name "我的插件工作区" --first-plugin my-biz-suite --first-name "我的业务套件"
+
+# 1. 生成模块化合规骨架（dist/service/ 按职责分层，自带 $schema、inputSchema、10 类错误码与 ctx.log）
+ibase-plugin create --id my-biz-suite --name "我的业务套件" --domain ecommerce --out ./my-biz-suite
+
+# 2. 编写分模块业务服务与单元测试（使用 @ibase/plugin-sdk/runtime 与 @ibase/plugin-sdk/testing）
+node --test ./tests/*.test.mjs
+
+# 3. 执行交付前全量硬门禁校验（与宿主/官方仓校验对齐：connectors、slots、remote、inputSchema、LF、秘钥扫描）
+ibase-plugin validate ./my-biz-suite
+
+# 4. 打包确定性发布 ZIP（零依赖纯 Node 24 ZIP_STORED，校验不通过自动阻断）
+ibase-plugin pack ./my-biz-suite --out ./my-biz-suite-0.1.0.zip
+
+# 5. 构建私有插件源 catalog.json 与 ZIP 制品（支持 optional / recommended / required 强制更新策略）
+ibase-plugin build-feed --dir ./plugins --base-url https://api.example.com/v1/plugins/artifacts --out ./dist-feed/catalog.json --policy-file ./feed-policies.example.json
+```
+
+### 阶段二：安装版客户端真机热重载联调（无需客户端源码）
+
+```bash
+# 方式 A：通过 CLI 自动拉起已安装的 Ibase 客户端并挂载本地目录
+ibase-plugin dev ./my-biz-suite
+
+# 方式 B：直接向已安装的 Ibase 客户端传参（支持同时挂载多个本地插件，已运行时自动热挂载）
+Ibase.exe --dev-plugin "D:\work\my-biz-suite"
+```
+
+启动后客户端会自动开启本会话开发者模式与 **350ms 防抖热重载**：
+- 改完代码保存（React 套件配合 `vite build --watch` 输出到 `dist/`），客户端自动重载服务进程与页面代次；
+- 实时查看日志：进入 **系统设置 → 通用 → 诊断与日志 → 运行诊断与日志**，按插件过滤查看 `ctx.log`（含 `action` 与 `traceId`）；
+- 查看落盘日志：进入 **系统设置 → 通用 → 存储位置** 一键打开 `<安装目录>/log/plugins/<pluginId>/service-YYYY-MM-DD.jsonl`（与客户端自身 `log/client/` 完全物理隔离）。
+
+---
+
+## 2. 包导出清单
+
+| 导入路径 | 用途 |
+| --- | --- |
+| `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`okEnvelope`、`errEnvelope`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
+| `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext` |
+| `@ibase/plugin-sdk/i18n` | 零依赖中英双语运行期桥接（与宿主 `/_host/i18n.js` 实时联动） |
+| `@ibase/plugin-sdk/schema/plugin.schema.json` | `plugin.json` 标准 JSON Schema（Draft 2020-12），为 VS Code / JetBrains 提供实时补全与红线校验 |
+| `@ibase/plugin-sdk/contracts/ecommerce.v1.json` | 电商领域跨插件轻信号主题与能力桥契约字典 |
+
+---
+
+## 3. 强制运行期规范摘要
+
+1. **10 类统一错误码（严禁自造顶层码）**：
+   - `AUTH_EXPIRED`、`CAPTCHA_REQUIRED`（**硬熔断，恒为 `retryable: false`**）
+   - `RATE_LIMITED`、`TIMEOUT`、`UPSTREAM_ERROR`（默认可退避重试）
+   - `PERMISSION_DENIED`、`INVALID_PARAMS`、`NOT_FOUND`、`CONFLICT`、`NOT_CONFIGURED`（不可重试）
+   - 细分上游原因一律放入 `error.subCode`，禁止失败伪造空成功 `ok: true`。
+2. **动作最小暴露与入参 Schema**：
+   - 仅限插件 UI 内部调用的动作必须标注 `"exposure": "ui-only"`；
+   - 面向 Agent/自动化的动作必须声明 `inputSchema`（宿主在进入子进程与写审批前即执行前置校验）。
+3. **四态写台账（`LEDGER_STATUS`）**：
+   - 外部不可逆写动作在 `plugin.sqlite` 中严格记录 `not_sent` → `uncertain` → `succeeded` | `rejected`；超时必标 `uncertain` 并回查对账，严禁盲目重发。
+4. **结构化日志与追踪**：
+   - 统一使用 `ctx.log.{debug,info,warn,error}(message, fields)`，严禁输出 Cookie/Token/API Key/个人隐私原文；
+   - 宿主自动注入 `ctx.traceId` / `ctx.requestId` 并沿轻信号、跨插件能力桥和落盘日志全链路透传。
+5. **模块化代码组织与零安装依赖交付红线**：
+   - **禁止将所有业务逻辑堆砌在单个 `service.mjs` 文件中**：
+     - 零三方依赖插件直接使用宿主原生支持的 **多文件 ESM 目录** `dist/service/index.mjs` + `dist/service/{shared,repositories,adapters,modules}/**/*.mjs`（无需构建工具）；
+     - 使用 TypeScript / React / 三方 npm 包的插件在 `src/` 下按 `shared/repositories/adapters/modules/ui` 维护源码，由 `esbuild` / `tsup` / `vite` 编译到 `dist/`（严禁手改 `dist/`）；
+   - 交付包 `package.json` 严禁包含 `scripts`、`dependencies`、`optionalDependencies`、`bundledDependencies`、`workspaces`，全部文本文件使用 LF 换行。
+6. **版本兼容性与升级保障**：
+   - 纯 Spec v2 业务插件（`pi.extensions = []`）不受宿主嵌入式 Pi 小版本升级阻断；如需最低客户端版本，声明可选 `compatibility.minHostVersion`（精确 SemVer）。
