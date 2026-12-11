@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ibase-plugin — Zero-dependency official Node 24 CLI for Ibase Spec v2.2+ business plugins.
+ * ibase-plugin — Zero-dependency official Node 24 CLI for Ibase Spec v2.3 (compatible with v2.2+) business plugins.
  *
  * Commands:
  *   ibase-plugin init-workspace [targetDir] [--name "<Workspace>"] [--first-plugin <id>] [--first-name "<Name>"] [--domain <domain>] [--client <path>] [--force]
@@ -33,6 +33,13 @@ const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_SCHEMA_BYTES = 16 * 1024;
+const MAX_PLUGIN_SUMMARY_LEN = 200;
+const MAX_PLUGIN_DOMAINS = 32;
+const MAX_DOMAIN_LEN = 40;
+const MAX_SERVICE_ACTIONS = 500;
+const MAX_ACTION_TAGS = 16;
+const MAX_ACTION_TAG_LEN = 40;
+const MAX_MODEL_PROVIDERS = 8;
 
 const FORBIDDEN_SEGMENTS = new Set([
   'node_modules', '__pycache__', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock',
@@ -41,10 +48,14 @@ const FORBIDDEN_SEGMENTS = new Set([
 const FORBIDDEN_PKG_KEYS = ['scripts', 'dependencies', 'optionalDependencies', 'bundledDependencies', 'bundleDependencies', 'workspaces'];
 const ALLOWED_PKG_KEYS = new Set(['name', 'version', 'description', 'author', 'license', 'private', 'keywords', 'type', 'pi']);
 const ALLOWED_META_KEYS = new Set([
-  '$schema', 'id', 'name', 'distribution', 'required', 'category',
+  '$schema', 'id', 'name', 'summary', 'domains', 'distribution', 'required', 'category',
   'compatibility', 'capabilities', 'changelog',
-  'ui', 'service', 'connectors', 'storage', 'automation',
+  'ui', 'service', 'connectors', 'storage', 'automation', 'contributes',
 ]);
+const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders']);
+const ALLOWED_MODEL_PROVIDER_KEYS = new Set(['id', 'name', 'protocol', 'modelsAction', 'credentialsAction', 'usageAction']);
+const VALID_MODEL_PROVIDER_PROTOCOLS = new Set(['openai-compatible']);
+const ALLOWED_SERVICE_KEYS = new Set(['entry', 'actions', 'idleTimeoutMs', 'lifecycle', 'remote']);
 const ALLOWED_COMPAT_KEYS = new Set(['contractVersion', 'piVersion', 'minHostVersion', 'platforms']);
 const ALLOWED_PLATFORMS = new Set(['win32', 'darwin', 'linux']);
 const ALLOWED_TEXT_EXT = new Set(['.md', '.json', '.txt', '.js', '.mjs', '.cjs', '.html', '.css', '.svg']);
@@ -53,6 +64,7 @@ const VALID_CATEGORIES = new Set(['business', 'agent', 'skill', 'mcp']);
 const VALID_DOMAINS = new Set(PLUGIN_BUSINESS_DOMAINS);
 const VALID_EXPOSURES = new Set(['agent', 'ui-only']);
 const VALID_LIFECYCLES = new Set(['on-demand', 'daemon']);
+const VALID_COOKIE_ACCESS = new Set(['none', 'trusted-service']);
 const VALID_STORAGE_ENGINES = new Set(['kv', 'sqlite', 'both']);
 const VALID_WIDGET_KINDS = new Set(['metric', 'list', 'table', 'chart', 'actions']);
 const VALID_WIDGET_SPANS = new Set(['sm', 'md', 'lg']);
@@ -211,6 +223,24 @@ function validateAndCollect(pluginDir) {
   }
   if (typeof meta.id !== 'string' || !PLUGIN_ID_RE.test(meta.id)) fail('Invalid plugin.json id');
   if (typeof meta.name !== 'string' || !meta.name.trim() || CTRL_RE.test(meta.name)) fail('Invalid plugin.json name');
+  if (meta.summary !== undefined) {
+    if (typeof meta.summary !== 'string' || !meta.summary.trim() || meta.summary.length > MAX_PLUGIN_SUMMARY_LEN || CTRL_RE.test(meta.summary)) {
+      fail(`Invalid plugin.json summary (must be non-empty string <= ${MAX_PLUGIN_SUMMARY_LEN} chars)`);
+    }
+  }
+  if (meta.domains !== undefined) {
+    if (!Array.isArray(meta.domains) || meta.domains.length > MAX_PLUGIN_DOMAINS) {
+      fail(`Invalid plugin.json domains (must be array with at most ${MAX_PLUGIN_DOMAINS} items)`);
+    }
+    const seenDomains = new Set();
+    for (const d of meta.domains) {
+      if (typeof d !== 'string' || !d.trim() || d.length > MAX_DOMAIN_LEN || CTRL_RE.test(d)) {
+        fail(`Invalid plugin.json domain entry (must be non-empty string <= ${MAX_DOMAIN_LEN} chars)`);
+      }
+      if (seenDomains.has(d)) fail(`Duplicate plugin.json domain entry: ${d}`);
+      seenDomains.add(d);
+    }
+  }
   if (!VALID_CATEGORIES.has(meta.category)) fail(`Invalid plugin.json category: ${meta.category}`);
   if (meta.distribution !== 'builtin' && meta.distribution !== 'market') fail('Invalid plugin.json distribution');
   if (typeof meta.required !== 'boolean') fail('Invalid plugin.json required');
@@ -275,6 +305,9 @@ function validateAndCollect(pluginDir) {
           allConnectorOrigins.add(origin);
         }
       }
+      if (conn.cookieAccess !== undefined && !VALID_COOKIE_ACCESS.has(conn.cookieAccess)) {
+        fail(`Invalid connector ${conn.id}.cookieAccess: ${conn.cookieAccess}`);
+      }
       originsByConnector.set(conn.id, connOrigins);
     }
   }
@@ -285,6 +318,9 @@ function validateAndCollect(pluginDir) {
   if (meta.service !== undefined) {
     if (contractVersion !== 2) fail('service requires compatibility.contractVersion === 2');
     if (!isPlainObject(meta.service)) fail('Invalid service declaration');
+    for (const key of Object.keys(meta.service)) {
+      if (!ALLOWED_SERVICE_KEYS.has(key)) fail(`Invalid service field: ${key}`);
+    }
     if (typeof meta.service.entry !== 'string' || !files.has(meta.service.entry) || !/\.(?:c?js|mjs)$/.test(meta.service.entry)) {
       fail(`Missing or invalid service.entry file: ${meta.service.entry}`);
     }
@@ -315,6 +351,9 @@ function validateAndCollect(pluginDir) {
     if (!Array.isArray(meta.service.actions) || meta.service.actions.length === 0) {
       fail('service.actions must be a non-empty array');
     }
+    if (meta.service.actions.length > MAX_SERVICE_ACTIONS) {
+      fail(`service.actions exceeds maximum limit of ${MAX_SERVICE_ACTIONS} (got ${meta.service.actions.length})`);
+    }
     for (const act of meta.service.actions) {
       if (!isPlainObject(act) || typeof act.name !== 'string' || !ID_TOKEN_RE.test(act.name)) {
         fail(`Invalid action name: ${act?.name}`);
@@ -325,6 +364,24 @@ function validateAndCollect(pluginDir) {
       }
       if (act.sideEffect !== 'read' && act.sideEffect !== 'write') fail(`Invalid sideEffect on ${act.name}`);
       if (act.exposure !== undefined && !VALID_EXPOSURES.has(act.exposure)) fail(`Invalid exposure on ${act.name}`);
+      if (act.domain !== undefined) {
+        if (typeof act.domain !== 'string' || !act.domain.trim() || act.domain.length > MAX_DOMAIN_LEN || CTRL_RE.test(act.domain)) {
+          fail(`Invalid domain on ${act.name} (must be non-empty string <= ${MAX_DOMAIN_LEN} chars)`);
+        }
+      }
+      if (act.tags !== undefined) {
+        if (!Array.isArray(act.tags) || act.tags.length > MAX_ACTION_TAGS) {
+          fail(`Invalid tags on ${act.name} (must be array with at most ${MAX_ACTION_TAGS} items)`);
+        }
+        const seenTags = new Set();
+        for (const tag of act.tags) {
+          if (typeof tag !== 'string' || !tag.trim() || tag.length > MAX_ACTION_TAG_LEN || CTRL_RE.test(tag)) {
+            fail(`Invalid tag on ${act.name} (each tag must be non-empty string <= ${MAX_ACTION_TAG_LEN} chars)`);
+          }
+          if (seenTags.has(tag)) fail(`Duplicate tag on ${act.name}: ${tag}`);
+          seenTags.add(tag);
+        }
+      }
       if (act.timeoutMs !== undefined && (!Number.isInteger(act.timeoutMs) || act.timeoutMs < 5000 || act.timeoutMs > 300000)) {
         fail(`Invalid timeoutMs on ${act.name} (must be integer 5000..300000)`);
       }
@@ -344,6 +401,26 @@ function validateAndCollect(pluginDir) {
   if (meta.ui !== undefined) {
     if (contractVersion !== 2) fail('ui requires compatibility.contractVersion === 2');
     if (!isPlainObject(meta.ui)) fail('Invalid ui declaration');
+    if (meta.ui.navGroup !== undefined) {
+      if (!isPlainObject(meta.ui.navGroup) || typeof meta.ui.navGroup.id !== 'string' || !ID_TOKEN_RE.test(meta.ui.navGroup.id)) {
+        fail('Invalid ui.navGroup.id');
+      }
+      if (typeof meta.ui.navGroup.title !== 'string' || !meta.ui.navGroup.title.trim() || CTRL_RE.test(meta.ui.navGroup.title) || meta.ui.navGroup.title.trim().length > 48) {
+        fail('Invalid ui.navGroup.title');
+      }
+      if (meta.ui.navGroup.icon !== undefined && !VALID_ICONS.has(meta.ui.navGroup.icon)) {
+        fail(`Invalid ui.navGroup.icon: ${meta.ui.navGroup.icon}`);
+      }
+      if (meta.ui.navGroup.iconTone !== undefined && !VALID_ICON_TONES.has(meta.ui.navGroup.iconTone)) {
+        fail(`Invalid ui.navGroup.iconTone: ${meta.ui.navGroup.iconTone}`);
+      }
+      if (meta.ui.navGroup.order !== undefined && (!Number.isFinite(meta.ui.navGroup.order) || meta.ui.navGroup.order < -999 || meta.ui.navGroup.order > 9999)) {
+        fail('Invalid ui.navGroup.order');
+      }
+      if (meta.ui.navGroup.collapsible !== undefined && typeof meta.ui.navGroup.collapsible !== 'boolean') {
+        fail('Invalid ui.navGroup.collapsible');
+      }
+    }
     const pagesById = new Map();
     for (const pg of meta.ui.pages ?? []) {
       if (!isPlainObject(pg) || typeof pg.id !== 'string' || !ID_TOKEN_RE.test(pg.id)) fail(`Invalid page id: ${pg?.id}`);
@@ -366,6 +443,9 @@ function validateAndCollect(pluginDir) {
       if (typeof sl.label !== 'string' || !sl.label.trim() || CTRL_RE.test(sl.label)) fail(`Invalid slot label on ${sl.id}`);
       if (sl.icon && !VALID_ICONS.has(sl.icon)) fail(`Invalid icon on slot ${sl.id}: ${sl.icon}`);
       if (sl.iconTone && !VALID_ICON_TONES.has(sl.iconTone)) fail(`Invalid iconTone on slot ${sl.id}: ${sl.iconTone}`);
+      if (sl.defaultVisible !== undefined && typeof sl.defaultVisible !== 'boolean') {
+        fail(`Invalid defaultVisible on slot ${sl.id}: must be boolean`);
+      }
       const act = sl.action;
       if (!isPlainObject(act) || typeof act.type !== 'string') fail(`Invalid slot action on ${sl.id}`);
       if (act.type === 'openPage') {
@@ -423,6 +503,48 @@ function validateAndCollect(pluginDir) {
       if (decl.exposure === 'ui-only') fail(`ui-only action cannot be exported via capability bridge: ${exp.action}`);
       if (decl.sideEffect === 'write' && exp.access !== 'write') {
         fail(`Write capability must explicitly declare access: 'write': ${exp.name}`);
+      }
+    }
+  }
+
+  // Validate contributes (Spec v2.3+)
+  if (meta.contributes !== undefined) {
+    if (contractVersion !== 2) fail('contributes requires compatibility.contractVersion === 2');
+    if (!isPlainObject(meta.contributes)) fail('Invalid contributes declaration');
+    for (const key of Object.keys(meta.contributes)) {
+      if (!ALLOWED_CONTRIBUTES_KEYS.has(key)) fail(`Invalid contributes field: ${key}`);
+    }
+    if (meta.contributes.modelProviders !== undefined) {
+      const providers = meta.contributes.modelProviders;
+      if (!Array.isArray(providers) || providers.length > MAX_MODEL_PROVIDERS) {
+        fail(`Invalid contributes.modelProviders (must be array with at most ${MAX_MODEL_PROVIDERS} items)`);
+      }
+      const providerIds = new Set();
+      for (const mp of providers) {
+        if (!isPlainObject(mp)) fail('Invalid contributes.modelProviders entry');
+        for (const key of Object.keys(mp)) {
+          if (!ALLOWED_MODEL_PROVIDER_KEYS.has(key)) fail(`Invalid contributes.modelProviders field: ${key}`);
+        }
+        if (typeof mp.id !== 'string' || !NAMESPACE_RE.test(mp.id)) {
+          fail(`Invalid modelProvider id: ${mp?.id}`);
+        }
+        if (providerIds.has(mp.id)) fail(`Duplicate modelProvider id: ${mp.id}`);
+        providerIds.add(mp.id);
+        if (typeof mp.name !== 'string' || !mp.name.trim() || mp.name.length > 80 || CTRL_RE.test(mp.name)) {
+          fail(`Invalid modelProvider name on ${mp.id}`);
+        }
+        if (!VALID_MODEL_PROVIDER_PROTOCOLS.has(mp.protocol)) {
+          fail(`Invalid modelProvider protocol on ${mp.id}: ${mp.protocol}`);
+        }
+        if (typeof mp.modelsAction !== 'string' || !actionMap.has(mp.modelsAction)) {
+          fail(`modelProvider ${mp.id} modelsAction references undeclared action: ${mp.modelsAction}`);
+        }
+        if (typeof mp.credentialsAction !== 'string' || !actionMap.has(mp.credentialsAction)) {
+          fail(`modelProvider ${mp.id} credentialsAction references undeclared action: ${mp.credentialsAction}`);
+        }
+        if (mp.usageAction !== undefined && (typeof mp.usageAction !== 'string' || !actionMap.has(mp.usageAction))) {
+          fail(`modelProvider ${mp.id} usageAction references undeclared action: ${mp.usageAction}`);
+        }
       }
     }
   }
@@ -599,7 +721,7 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
   const pkg = {
     name: `@ibase-community/${id}`,
     version: '0.1.0',
-    description: `${name.trim()} - Ibase Spec v2.2 business plugin (${domain})`,
+    description: `${name.trim()} - Ibase Spec v2.3 business plugin (${domain})`,
     author: author.trim(),
     license: 'MIT',
     private: true,
@@ -609,9 +731,11 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
   };
 
   const manifest = {
-    $schema: 'https://ibase.dev/schemas/plugin.v2.2.schema.json',
+    $schema: 'https://ibase.dev/schemas/plugin.v2.3.schema.json',
     id,
     name: name.trim(),
+    summary: `${name.trim()} 业务插件（${domain}）`,
+    domains: [domain],
     category: 'business',
     distribution: 'market',
     required: false,
@@ -880,7 +1004,7 @@ export function initPluginWorkspace({
   domain = 'general',
   author = 'Ibase Developer',
   clientPath,
-  sdkVersion = '^1.0.0',
+  sdkVersion = '^2.3.0',
   force = false,
 } = {}) {
   const root = path.resolve(targetDir);
@@ -1178,7 +1302,7 @@ function parseFlags(args) {
 }
 
 function printHelp() {
-  console.log(`ibase-plugin (Ibase Spec v2.2+ SDK CLI)
+  console.log(`ibase-plugin (Ibase Spec v2.3 SDK CLI)
 
 Usage:
   ibase-plugin init-workspace [targetDir] [--name "<Workspace>"] [--first-plugin <id>] [--first-name "<Name>"] [--domain <domain>] [--client <path>] [--force]

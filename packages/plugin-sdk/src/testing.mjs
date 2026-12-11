@@ -323,6 +323,8 @@ export async function createPluginServiceContext(options = {}) {
     evaluateFn,
     capabilityQueryFn,
     capabilityInvokeFn,
+    aiCompleteFn,
+    exportedCookiesByConnection = {},
     workspacePath,
   } = options;
 
@@ -332,10 +334,14 @@ export async function createPluginServiceContext(options = {}) {
   const grants = [];
   const emittedSignals = [];
   const escalations = [];
+  const inboxItems = [];
+  const aiCalls = [];
   const notifications = [];
   const invalidatedWidgets = [];
   const removedCookies = [];
   const flushedCookies = [];
+  const exportedCookies = [];
+  const importedCookies = [];
   const logs = [];
   const traceId = options.traceId || `trace-${Date.now().toString(36)}`;
   const requestId = options.requestId || `req-${Date.now().toString(36)}`;
@@ -406,6 +412,20 @@ export async function createPluginServiceContext(options = {}) {
         flushedCookies.push(input || {});
         return { captured: 1 };
       },
+      async exportCookies(input = {}) {
+        const cid = input.connectionId ?? connectionId;
+        exportedCookies.push({ ...input, connectionId: cid });
+        const list = exportedCookiesByConnection[cid] ?? [];
+        const cookieHeader = list.map(c => `${c.name}=${c.value}`).join('; ');
+        return { cookies: list, cookieHeader };
+      },
+      async importCookies(input) {
+        const cid = input.connectionId ?? connectionId;
+        const cookies = Array.isArray(input?.cookies) ? input.cookies : [];
+        importedCookies.push({ ...input, connectionId: cid });
+        exportedCookiesByConnection[cid] = [...cookies];
+        return { imported: cookies.length };
+      },
     },
     runtime: {
       schedules: {
@@ -467,8 +487,64 @@ export async function createPluginServiceContext(options = {}) {
         escalations.push(input);
         return { accepted: true, coalesced: false, effectiveMode: input?.mode === 'background-run' ? 'background-run' : 'draft' };
       },
+      agent: {
+        async runTask(input) {
+          escalations.push(input);
+          const effectiveMode = input?.mode === 'background' || input?.mode === 'background-run' ? 'background-run' : 'draft';
+          return { accepted: true, coalesced: false, effectiveMode };
+        },
+      },
       async audits() {
         return [{ id: 'aud_1', kind: 'schedule', status: 'succeeded', createdAt: new Date().toISOString() }];
+      },
+    },
+    inbox: {
+      async list() {
+        return {
+          items: [...inboxItems],
+          pendingCount: inboxItems.filter(i => i.status === 'pending').length,
+        };
+      },
+      async upsert(input) {
+        const now = new Date().toISOString();
+        const item = {
+          id: input?.id || `inbox_${inboxItems.length + 1}`,
+          pluginId,
+          status: 'pending',
+          severity: input?.severity || 'info',
+          createdAt: now,
+          updatedAt: now,
+          ...input,
+        };
+        const idx = input?.dedupeKey
+          ? inboxItems.findIndex(x => x.dedupeKey === input.dedupeKey && x.status === 'pending')
+          : -1;
+        if (idx >= 0) inboxItems[idx] = { ...inboxItems[idx], ...item, id: inboxItems[idx].id };
+        else inboxItems.unshift(item);
+        return idx >= 0 ? inboxItems[idx] : item;
+      },
+      async resolve(id, status = 'resolved') {
+        const found = inboxItems.find(x => x.id === id);
+        if (!found) return null;
+        found.status = status;
+        found.updatedAt = new Date().toISOString();
+        return found;
+      },
+    },
+    ai: {
+      async complete(input) {
+        aiCalls.push(input);
+        if (typeof aiCompleteFn === 'function') return aiCompleteFn(input);
+        return {
+          ok: true,
+          data: {
+            text: input?.responseFormat === 'json' || input?.outputSchema ? '{}' : 'mock-ai-ok',
+            ...(input?.responseFormat === 'json' || input?.outputSchema ? { json: {} } : {}),
+            model: 'mock-model',
+            durationMs: 1,
+          },
+          meta: { fetchedAt: new Date().toISOString() },
+        };
       },
     },
     remote: {
@@ -507,6 +583,6 @@ export async function createPluginServiceContext(options = {}) {
     async invalidateWidgets(ids) {
       invalidatedWidgets.push(ids);
     },
-    _spies: { kv, jobs, grants, emittedSignals, escalations, notifications, invalidatedWidgets, removedCookies, flushedCookies, logs },
+    _spies: { kv, jobs, grants, emittedSignals, escalations, inboxItems, aiCalls, notifications, invalidatedWidgets, removedCookies, flushedCookies, exportedCookies, importedCookies, logs },
   };
 }

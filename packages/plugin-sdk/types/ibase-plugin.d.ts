@@ -119,6 +119,17 @@ export interface PluginContextSnapshot {
   bytes: number;
 }
 
+export type PluginConnectorCookieAccess = 'none' | 'trusted-service';
+
+export interface PluginNavGroupDeclaration {
+  id: string;
+  title: string;
+  icon?: IbasePluginIconName;
+  iconTone?: IbasePluginIconTone;
+  order?: number;
+  collapsible?: boolean;
+}
+
 export interface IbasePluginSlotWhen {
   view?: string[];
   requiresConnection?: boolean;
@@ -126,10 +137,116 @@ export interface IbasePluginSlotWhen {
   hasMessage?: boolean;
 }
 
+export interface IbasePluginServiceActionDeclaration {
+  name: string;
+  title: string;
+  sideEffect: 'read' | 'write';
+  /** 默认 'agent'；'ui-only' 仅允许插件界面内部调用，不向 Agent/远程通道/跨插件能力桥暴露。 */
+  exposure?: 'agent' | 'ui-only';
+  /** 可选模块/业务域分组（<=40 字符），用于通用 MCP 检索与上下文加权。 */
+  domain?: string;
+  /** 可选检索同义词标签（最多 16 项，每项 <=40 字符），用于 L1 词法召回。 */
+  tags?: string[];
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
+  timeoutMs?: number;
+}
+
+export type PluginModelProviderProtocol = 'openai-compatible';
+
+export interface PluginModelProviderContribution {
+  id: string;
+  name: string;
+  protocol: PluginModelProviderProtocol;
+  modelsAction: string;
+  credentialsAction: string;
+  usageAction?: string;
+}
+
+export interface PluginContributesDeclaration {
+  modelProviders?: PluginModelProviderContribution[];
+}
+
+export interface PluginModelProviderModelsRequest {
+  providerId: string;
+  refresh?: boolean;
+}
+
+export interface PluginModelDescriptor {
+  id: string;
+  name: string;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  reasoning?: boolean;
+  vision?: boolean;
+  tools?: boolean;
+  inputModalities?: Array<'text' | 'image' | 'audio' | 'file'>;
+  cost?: {
+    inputPerMillion?: number;
+    outputPerMillion?: number;
+    currency?: string;
+  };
+  tags?: string[];
+  deprecated?: boolean;
+}
+
+export interface PluginModelProviderModelsResponse {
+  providerId: string;
+  available: boolean;
+  reason?: string;
+  models: PluginModelDescriptor[];
+  defaultModelId?: string;
+}
+
+export interface PluginModelProviderCredentialsRequest {
+  providerId: string;
+  modelId?: string;
+  forceRefresh?: boolean;
+}
+
+export interface PluginModelProviderCredentialsResponse {
+  providerId: string;
+  protocol: PluginModelProviderProtocol;
+  /** OpenAI-compatible inference base URL (e.g. https://api.example.com/v1). */
+  baseUrl: string;
+  /** Short-lived credential/API key kept in host memory only and never logged. */
+  apiKey: string;
+  /** ISO-8601 expiration timestamp for the short-lived credential. */
+  expiresAt: string;
+  /** Optional extra headers required by the inference gateway. */
+  headers?: Record<string, string>;
+  /** Optional refresh lead time in seconds prior to expiresAt. */
+  refreshBeforeSeconds?: number;
+}
+
+export interface PluginModelProviderUsageRequest {
+  providerId: string;
+  refresh?: boolean;
+}
+
+export interface PluginModelProviderUsageResponse {
+  providerId: string;
+  available: boolean;
+  currency?: string;
+  unit?: string;
+  balance?: number;
+  used?: number;
+  quota?: number;
+  resetAt?: string;
+  planName?: string;
+  statusText?: string;
+  updatedAt: string;
+}
+
 export interface IbasePluginManifestV2 {
   $schema?: string;
   id: string;
   name: string;
+  /** 可选一句话摘要（<=200 字符），供通用 MCP 插件地图与检索路由使用。 */
+  summary?: string;
+  /** 可选插件业务域标识列表（最多 32 项），供通用 MCP 路由与上下文加权使用。 */
+  domains?: string[];
   category?: 'business' | 'agent' | 'skill' | 'mcp';
   distribution: 'builtin' | 'market';
   required: boolean;
@@ -153,6 +270,7 @@ export interface IbasePluginManifestV2 {
     allowedOrigins?: string[];
     accountField?: string;
     tenantField?: string;
+    cookieAccess?: PluginConnectorCookieAccess;
   }>;
   service?: {
     entry: string;
@@ -170,17 +288,7 @@ export interface IbasePluginManifestV2 {
       >;
       controls?: Array<'session' | 'interaction' | 'scheduler' | 'plugin' | 'channel_secrets'>;
     };
-    actions: Array<{
-      name: string;
-      title: string;
-      sideEffect: 'read' | 'write';
-      /** 默认 'agent'；'ui-only' 仅允许插件界面内部调用，不向 Agent/远程通道/跨插件能力桥暴露。 */
-      exposure?: 'agent' | 'ui-only';
-      description?: string;
-      inputSchema?: Record<string, unknown>;
-      outputSchema?: Record<string, unknown>;
-      timeoutMs?: number;
-    }>;
+    actions: IbasePluginServiceActionDeclaration[];
   };
   automation?: {
     signals?: {
@@ -199,6 +307,7 @@ export interface IbasePluginManifestV2 {
     };
   };
   ui?: {
+    navGroup?: PluginNavGroupDeclaration;
     pages?: Array<{
       id: string;
       title: string;
@@ -215,11 +324,14 @@ export interface IbasePluginManifestV2 {
       icon?: IbasePluginIconName;
       iconTone?: IbasePluginIconTone;
       order?: number;
+      /** 默认 true；设为 false 时在左侧菜单等入口默认隐藏，仍可在设置「菜单管理」中手动开启。 */
+      defaultVisible?: boolean;
       when?: IbasePluginSlotWhen;
       action: IbasePluginSlotAction;
     }>;
     widgets?: IbasePluginWidgetDeclaration[];
   };
+  contributes?: PluginContributesDeclaration;
 }
 
 export type WorkspaceScopeMode = 'all' | 'preferred' | 'strict';
@@ -248,6 +360,8 @@ export interface BusinessConnectionSummary {
   tenantField?: string;
   expectedAccount?: string;
   expectedTenant?: string;
+  externalRef?: string;
+  proxy?: { mode: 'none' } | null;
   identity?: BusinessConnectionIdentity;
   createdAt: string;
   updatedAt: string;
@@ -263,6 +377,8 @@ export interface CreateBusinessConnectionPayload {
   tenantField?: string;
   expectedAccount?: string;
   expectedTenant?: string;
+  externalRef?: string;
+  proxy?: { mode: 'none' } | null;
 }
 
 export interface PluginObjectRef {
@@ -444,6 +560,8 @@ export interface IbasePluginBridge {
     invoke<T = unknown>(action: string, options?: { connectionId?: string; params?: Record<string, unknown> }): Promise<T>;
   };
   runtime?: PluginRuntimeApi;
+  inbox?: PluginInboxApi;
+  ai?: PluginAiApi;
   agent: {
     attachRef(ref: PluginObjectRef): Promise<PluginObjectRef>;
     attachContext(snapshot: PluginContextSnapshotInput): Promise<PluginContextSnapshot>;
@@ -458,6 +576,11 @@ export interface IbasePluginBridge {
     notify(input: PluginNotifyInput): Promise<boolean>;
     confirm(input: PluginConfirmInput): Promise<boolean>;
     reportTask(input: PluginTaskReportInput): Promise<boolean>;
+  };
+  sharedContext?: {
+    get(): Promise<Record<string, unknown>>;
+    patch(patch: Record<string, unknown>): Promise<Record<string, unknown>>;
+    onChanged(listener: (state: Record<string, unknown>) => void): () => void;
   };
 }
 
@@ -610,7 +733,127 @@ export interface PluginRuntimeApi {
     /** 默认 'draft'（挂靠前台草稿）；'background-run' 在用户开启无人值守 AI 时自动拉起后台 Agent 处置。 */
     mode?: 'draft' | 'background-run';
   }): Promise<{ accepted: boolean; reason?: string; coalesced?: boolean; effectiveMode?: 'draft' | 'background-run' }>;
+  agent?: {
+    /** 去 Pi 化的通用 Agent 协作入口：触发基座智能体任务。 */
+    runTask(input: {
+      label?: string;
+      title?: string;
+      summary?: string;
+      prompt?: string;
+      refs?: PluginObjectRef[];
+      dedupeKey?: string;
+      mode?: 'draft' | 'background' | 'background-run';
+    }): Promise<{ accepted: boolean; reason?: string; coalesced?: boolean; effectiveMode?: 'draft' | 'background-run' }>;
+  };
   audits(limit?: number): Promise<unknown[]>;
+}
+
+export type PluginInboxSeverity = 'info' | 'warning' | 'urgent';
+export type PluginInboxStatus = 'pending' | 'executing' | 'resolved' | 'dismissed';
+export type ProposalRiskLevel = 'low' | 'medium' | 'high';
+
+export interface PluginActionProposalItem {
+  id: string;
+  label: string;
+  description?: string;
+  pluginId: string;
+  action: string;
+  connectionId?: string;
+  params?: Record<string, unknown>;
+  defaultChecked?: boolean;
+  riskLevel?: ProposalRiskLevel;
+}
+
+export interface PluginInboxItem {
+  id: string;
+  pluginId: string;
+  pluginName?: string;
+  domain?: IbasePluginBusinessDomain;
+  dedupeKey?: string;
+  severity: PluginInboxSeverity;
+  tag?: string;
+  title: string;
+  summary?: string;
+  evidence?: string[];
+  deepLink?: { pageId: string; params?: Record<string, string>; label?: string };
+  proposal?: {
+    title?: string;
+    riskLevel?: ProposalRiskLevel;
+    actions: PluginActionProposalItem[];
+  };
+  status: PluginInboxStatus;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
+export interface PluginInboxUpsertInput {
+  id?: string;
+  dedupeKey?: string;
+  domain?: IbasePluginBusinessDomain;
+  severity?: PluginInboxSeverity;
+  tag?: string;
+  title: string;
+  summary?: string;
+  evidence?: string[];
+  deepLink?: { pageId: string; params?: Record<string, string>; label?: string };
+  proposal?: {
+    title?: string;
+    riskLevel?: ProposalRiskLevel;
+    actions: Array<{
+      id?: string;
+      label: string;
+      description?: string;
+      pluginId?: string;
+      action: string;
+      connectionId?: string;
+      params?: Record<string, unknown>;
+      defaultChecked?: boolean;
+      riskLevel?: ProposalRiskLevel;
+    }>;
+  };
+}
+
+export interface PluginInboxApi {
+  list(): Promise<{ items: PluginInboxItem[]; pendingCount: number }>;
+  upsert(input: PluginInboxUpsertInput): Promise<PluginInboxItem>;
+  resolve(id: string, status?: 'resolved' | 'dismissed'): Promise<PluginInboxItem | null>;
+}
+
+export interface PluginAiImageInput {
+  /** 仅允许 png/jpeg/webp/gif base64 dataUrl（单张 ≤ 6 MiB，每次最多 4 张）。 */
+  dataUrl: string;
+  detail?: 'auto' | 'low' | 'high';
+}
+
+export interface PluginAiCompleteInput {
+  prompt: string;
+  system?: string;
+  context?: Record<string, unknown> | string;
+  images?: PluginAiImageInput[];
+  purpose?: string;
+  responseFormat?: 'text' | 'json';
+  outputSchema?: Record<string, unknown>;
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+}
+
+export interface PluginAiCompleteData {
+  text: string;
+  json?: unknown;
+  model: string;
+  durationMs: number;
+  usage?: {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+  };
+}
+
+export interface PluginAiApi {
+  /** 宿主轻量直调 AI 原语（无会话、无工具循环、支持 JSON Schema 校验输出）。 */
+  complete(input: PluginAiCompleteInput): Promise<PluginControlResult<PluginAiCompleteData>>;
 }
 
 export interface PluginServiceLogger {
@@ -618,6 +861,16 @@ export interface PluginServiceLogger {
   info(message: string, fields?: Record<string, unknown>): void;
   warn(message: string, fields?: Record<string, unknown>): void;
   error(message: string, fields?: Record<string, unknown>): void;
+}
+
+export interface PluginExportedCookieItem {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  expirationDate?: number;
 }
 
 export interface PluginServiceContext {
@@ -652,8 +905,29 @@ export interface PluginServiceContext {
     fetch<TJson = unknown>(input: PluginConnectionFetchInput): Promise<PluginConnectionFetchResult<TJson>>;
     removeCookies?(input: { connectionId?: string; domain: string; names: string[] }): Promise<{ removed: number }>;
     flushCookies?(input?: { connectionId?: string }): Promise<{ captured: number }>;
+    exportCookies?(input?: {
+      connectionId?: string;
+      domain?: string;
+      names?: string[];
+      format?: 'array' | 'header';
+    }): Promise<{ cookies: PluginExportedCookieItem[]; cookieHeader: string }>;
+    importCookies?(input: {
+      connectionId?: string;
+      cookies: Array<{
+        name: string;
+        value: string;
+        domain: string;
+        path?: string;
+        secure?: boolean;
+        httpOnly?: boolean;
+        sameSite?: 'unspecified' | 'no_restriction' | 'lax' | 'strict';
+        expirationDate?: number;
+      }>;
+    }): Promise<{ imported: number }>;
   };
   runtime?: PluginRuntimeApi;
+  inbox?: PluginInboxApi;
+  ai?: PluginAiApi;
   remote?: {
     grantStatus(): Promise<{ granted: boolean; grant?: unknown }>;
     requestAccess(reason?: string): Promise<{ granted: boolean; grant?: unknown }>;

@@ -3,8 +3,13 @@ import type {
   AutomationEvaluateResult,
   BusinessConnectionSummary,
   IbasePluginManifestV2,
+  PluginAiCompleteData,
+  PluginAiCompleteInput,
   PluginConnectionFetchInput,
   PluginConnectionFetchResult,
+  PluginControlResult,
+  PluginExportedCookieItem,
+  PluginInboxItem,
   PluginServiceContext,
   PluginServiceModule,
 } from './ibase-plugin.js';
@@ -23,10 +28,14 @@ export interface PluginTestSpies {
   grants: unknown[];
   emittedSignals: Array<Record<string, unknown>>;
   escalations: Array<Record<string, unknown>>;
+  inboxItems: PluginInboxItem[];
   notifications: Array<Record<string, unknown>>;
   invalidatedWidgets: Array<string[] | undefined>;
   removedCookies: Array<Record<string, unknown>>;
   flushedCookies: Array<Record<string, unknown>>;
+  exportedCookies: Array<Record<string, unknown>>;
+  importedCookies: Array<Record<string, unknown>>;
+  aiCalls: Array<Record<string, unknown>>;
   logs: Array<{
     timestamp: string;
     pluginId: string;
@@ -70,5 +79,7 @@ export declare function createPluginServiceContext(options?: {
   evaluateFn?: (req: AutomationEvaluateRequest) => Promise<AutomationEvaluateResult> | AutomationEvaluateResult;
   capabilityQueryFn?: (capability: string, params?: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown> | unknown;
   capabilityInvokeFn?: (capability: string, params?: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown> | unknown;
+  aiCompleteFn?: (input: PluginAiCompleteInput) => Promise<PluginControlResult<PluginAiCompleteData>> | PluginControlResult<PluginAiCompleteData>;
+  exportedCookiesByConnection?: Record<string, PluginExportedCookieItem[]>;
   workspacePath?: string;
 }): Promise<PluginServiceContext & { _spies: PluginTestSpies }>;

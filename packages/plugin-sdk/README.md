@@ -1,4 +1,4 @@
-# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.2+）
+# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.3）
 
 > **设计原则（对标 Magpie / VS Code / Obsidian）**：
 > - **零客户端源码依赖**：外部开发者无需拉取或接触 `ibase-client` 源码；
@@ -67,18 +67,22 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
    - `RATE_LIMITED`、`TIMEOUT`、`UPSTREAM_ERROR`（默认可退避重试）
    - `PERMISSION_DENIED`、`INVALID_PARAMS`、`NOT_FOUND`、`CONFLICT`、`NOT_CONFIGURED`（不可重试）
    - 细分上游原因一律放入 `error.subCode`，禁止失败伪造空成功 `ok: true`。
-2. **动作最小暴露与入参 Schema**：
-   - 仅限插件 UI 内部调用的动作必须标注 `"exposure": "ui-only"`；
-   - 面向 Agent/自动化的动作必须声明 `inputSchema`（宿主在进入子进程与写审批前即执行前置校验）。
-3. **四态写台账（`LEDGER_STATUS`）**：
+2. **动作最小暴露、检索元数据与入参 Schema（Spec v2.3）**：
+   - `service.actions` 上限为 **500**（配合通用 MCP `search / describe / invoke` 懒加载，不再靠限制数量保护上下文）；
+   - 插件级可选 `summary`（≤ 200 字符）与 `domains[]`（≤ 32 项），动作级可选 `domain`（≤ 40 字符）与 `tags[]`（≤ 16 项、每项 ≤ 40 字符），用于多插件精准召回；
+   - 仅限插件 UI 内部调用的动作必须标注 `"exposure": "ui-only"`；面向 Agent/自动化的动作必须声明 `inputSchema`（宿主在进入子进程与写审批前即执行前置校验）。
+3. **模型供应商通用接入（`contributes.modelProviders[]`）**：
+   - 支持插件声明 OpenAI 兼容模型供应商（`id` / `name` / `protocol: 'openai-compatible'` / `modelsAction` / `credentialsAction` / `usageAction?`），将模型列表、短期凭据刷新与用量余额摘要接入基座模型层。
+4. **网络、凭据边界与四态写台账（`LEDGER_STATUS`）**：
+   - **v2.3 起彻底移除 `service.platformAccess` 与 `ctx.platform.*`**：插件在服务端进程内部自行管理业务登录、凭据与后端网络请求（`ctx.connections.fetch` 作为可选的宿主浏览器会话便利能力），模型接入统一改用 `contributes.modelProviders[]`；严禁将凭据写入日志或塞进返回给 Agent 的上下文，卸载/登出时须清理本地敏感状态；
    - 外部不可逆写动作在 `plugin.sqlite` 中严格记录 `not_sent` → `uncertain` → `succeeded` | `rejected`；超时必标 `uncertain` 并回查对账，严禁盲目重发。
-4. **结构化日志与追踪**：
+5. **结构化日志与追踪**：
    - 统一使用 `ctx.log.{debug,info,warn,error}(message, fields)`，严禁输出 Cookie/Token/API Key/个人隐私原文；
    - 宿主自动注入 `ctx.traceId` / `ctx.requestId` 并沿轻信号、跨插件能力桥和落盘日志全链路透传。
-5. **模块化代码组织与零安装依赖交付红线**：
+6. **模块化代码组织与零安装依赖交付红线**：
    - **禁止将所有业务逻辑堆砌在单个 `service.mjs` 文件中**：
      - 零三方依赖插件直接使用宿主原生支持的 **多文件 ESM 目录** `dist/service/index.mjs` + `dist/service/{shared,repositories,adapters,modules}/**/*.mjs`（无需构建工具）；
      - 使用 TypeScript / React / 三方 npm 包的插件在 `src/` 下按 `shared/repositories/adapters/modules/ui` 维护源码，由 `esbuild` / `tsup` / `vite` 编译到 `dist/`（严禁手改 `dist/`）；
    - 交付包 `package.json` 严禁包含 `scripts`、`dependencies`、`optionalDependencies`、`bundledDependencies`、`workspaces`，全部文本文件使用 LF 换行。
-6. **版本兼容性与升级保障**：
+7. **版本兼容性与升级保障**：
    - 纯 Spec v2 业务插件（`pi.extensions = []`）不受宿主嵌入式 Pi 小版本升级阻断；如需最低客户端版本，声明可选 `compatibility.minHostVersion`（精确 SemVer）。
