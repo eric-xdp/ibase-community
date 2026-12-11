@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * ibase-plugin — Zero-dependency official Node 24 CLI for Ibase Spec v2.3 (compatible with v2.2+) business plugins.
+ * ibase-plugin — Zero-dependency official Node 24 CLI for Ibase Spec v2.4 (compatible with v2.2+) business plugins.
  *
  * Commands:
  *   ibase-plugin init-workspace [targetDir] [--name "<Workspace>"] [--first-plugin <id>] [--first-name "<Name>"] [--domain <domain>] [--client <path>] [--force]
- *   ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--with-connector <httpsUrl>] [--out <dir>] [--force]
+ *   ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--template <action-suite|pure-mcp|model-provider|daemon-remote|agent-profile>] [--with-connector <httpsUrl>] [--out <dir>] [--force]
  *   ibase-plugin validate <pluginDir>
  *   ibase-plugin pack <pluginDir> [--out <file.zip>]
  *   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
@@ -23,8 +23,10 @@ const PACKAGE_NAME_RE = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const ID_TOKEN_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const NAMESPACE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const AGENT_ID_RE = /^[a-z0-9][a-z0-9._-]{1,47}$/;
 const TOPIC_RE = /^[a-z0-9][a-z0-9._:-]{1,95}$/;
 const CTRL_RE = /[\x00-\x1f\x7f]/;
+const CTRL_OR_BIDI_RE = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
 const DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)(\.|$)/i;
 const SECRET_RE = /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_-]{20,}|["']?(?:api[_-]?key|appsecret|access_token|refresh_token|_tb_token_|cookie|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?[A-Za-z0-9+_/=.;%-]{16,}/i;
 
@@ -35,11 +37,25 @@ const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_SCHEMA_BYTES = 16 * 1024;
 const MAX_PLUGIN_SUMMARY_LEN = 200;
 const MAX_PLUGIN_DOMAINS = 32;
-const MAX_DOMAIN_LEN = 40;
+const MAX_DOMAIN_LEN = 48;
 const MAX_SERVICE_ACTIONS = 500;
 const MAX_ACTION_TAGS = 16;
 const MAX_ACTION_TAG_LEN = 40;
 const MAX_MODEL_PROVIDERS = 8;
+const MAX_MCP_SERVERS = 8;
+const MAX_MCP_ARGS = 32;
+const MAX_MCP_ARG_LEN = 512;
+const MAX_MCP_ENV_ENTRIES = 32;
+const MAX_MCP_HEADERS_ENTRIES = 32;
+const MAX_MCP_VALUE_LEN = 2048;
+const MCP_SHELL_META_RE = /[;&|<>`$\r\n]/;
+const MCP_ARG_UNSAFE_RE = /[\x00\r\n]/;
+const MCP_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const MCP_HEADER_KEY_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/;
+const URL_UNSAFE_RE = /[\s\\\x00-\x1f\x7f]/;
+const MAX_PLUGIN_AGENTS = 8;
+const MAX_AGENT_PROMPT_BYTES = 32 * 1024;
+const MAX_AGENT_SKILLS = 8;
 
 const FORBIDDEN_SEGMENTS = new Set([
   'node_modules', '__pycache__', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock',
@@ -50,11 +66,20 @@ const ALLOWED_PKG_KEYS = new Set(['name', 'version', 'description', 'author', 'l
 const ALLOWED_META_KEYS = new Set([
   '$schema', 'id', 'name', 'summary', 'domains', 'distribution', 'required', 'category',
   'compatibility', 'capabilities', 'changelog',
-  'ui', 'service', 'connectors', 'storage', 'automation', 'contributes',
+  'ui', 'service', 'connectors', 'storage', 'automation', 'contributes', 'agents',
 ]);
-const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders']);
-const ALLOWED_MODEL_PROVIDER_KEYS = new Set(['id', 'name', 'protocol', 'modelsAction', 'credentialsAction', 'usageAction']);
+const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders', 'mcpServers']);
+const ALLOWED_MODEL_PROVIDER_KEYS = new Set(['id', 'name', 'protocol', 'description', 'modelsAction', 'credentialsAction', 'usageAction']);
+const ALLOWED_MCP_SERVER_KEYS = new Set([
+  'id', 'name', 'description', 'transport', 'exposure', 'url',
+  'command', 'args', 'env', 'headers', 'credentialsAction',
+  'domains', 'tags', 'defaultSideEffect', 'timeoutMs',
+]);
+const ALLOWED_AGENT_KEYS = new Set(['id', 'name', 'description', 'promptFile', 'icon', 'recommendedSkills', 'preferredHarnessId', 'preferredModelId']);
 const VALID_MODEL_PROVIDER_PROTOCOLS = new Set(['openai-compatible']);
+const VALID_MCP_TRANSPORTS = new Set(['http', 'stdio']);
+const VALID_MCP_EXPOSURES = new Set(['federated', 'passthrough']);
+const VALID_MCP_DEFAULT_SIDE_EFFECTS = new Set(['read', 'write']);
 const ALLOWED_SERVICE_KEYS = new Set(['entry', 'actions', 'idleTimeoutMs', 'lifecycle', 'remote']);
 const ALLOWED_COMPAT_KEYS = new Set(['contractVersion', 'piVersion', 'minHostVersion', 'platforms']);
 const ALLOWED_PLATFORMS = new Set(['win32', 'darwin', 'linux']);
@@ -93,6 +118,21 @@ function fail(msg) {
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isSafeRelativePluginPath(value) {
+  return typeof value === 'string'
+    && value.length > 0
+    && value.length <= 240
+    && value === value.normalize('NFC')
+    && !/[\\<>:"|?*\x00-\x1f\x7f]/.test(value)
+    && value.split('/').every((part) => (
+      part !== ''
+      && part !== '.'
+      && part !== '..'
+      && !/[. ]$/.test(part)
+      && !DEVICE_RE.test(part.split('.')[0].trimEnd())
+    ));
 }
 
 function writeLf(filePath, content) {
@@ -234,11 +274,12 @@ function validateAndCollect(pluginDir) {
     }
     const seenDomains = new Set();
     for (const d of meta.domains) {
-      if (typeof d !== 'string' || !d.trim() || d.length > MAX_DOMAIN_LEN || CTRL_RE.test(d)) {
+      if (typeof d !== 'string' || !d.trim() || d.trim().length > MAX_DOMAIN_LEN || CTRL_OR_BIDI_RE.test(d)) {
         fail(`Invalid plugin.json domain entry (must be non-empty string <= ${MAX_DOMAIN_LEN} chars)`);
       }
-      if (seenDomains.has(d)) fail(`Duplicate plugin.json domain entry: ${d}`);
-      seenDomains.add(d);
+      const key = d.trim().toLowerCase();
+      if (seenDomains.has(key)) fail(`Duplicate plugin.json domain entry: ${d}`);
+      seenDomains.add(key);
     }
   }
   if (!VALID_CATEGORIES.has(meta.category)) fail(`Invalid plugin.json category: ${meta.category}`);
@@ -365,7 +406,7 @@ function validateAndCollect(pluginDir) {
       if (act.sideEffect !== 'read' && act.sideEffect !== 'write') fail(`Invalid sideEffect on ${act.name}`);
       if (act.exposure !== undefined && !VALID_EXPOSURES.has(act.exposure)) fail(`Invalid exposure on ${act.name}`);
       if (act.domain !== undefined) {
-        if (typeof act.domain !== 'string' || !act.domain.trim() || act.domain.length > MAX_DOMAIN_LEN || CTRL_RE.test(act.domain)) {
+        if (typeof act.domain !== 'string' || !act.domain.trim() || act.domain.trim().length > MAX_DOMAIN_LEN || CTRL_OR_BIDI_RE.test(act.domain)) {
           fail(`Invalid domain on ${act.name} (must be non-empty string <= ${MAX_DOMAIN_LEN} chars)`);
         }
       }
@@ -528,13 +569,19 @@ function validateAndCollect(pluginDir) {
         if (typeof mp.id !== 'string' || !NAMESPACE_RE.test(mp.id)) {
           fail(`Invalid modelProvider id: ${mp?.id}`);
         }
-        if (providerIds.has(mp.id)) fail(`Duplicate modelProvider id: ${mp.id}`);
-        providerIds.add(mp.id);
-        if (typeof mp.name !== 'string' || !mp.name.trim() || mp.name.length > 80 || CTRL_RE.test(mp.name)) {
+        const mpIdKey = mp.id.toLowerCase();
+        if (providerIds.has(mpIdKey)) fail(`Duplicate modelProvider id: ${mp.id}`);
+        providerIds.add(mpIdKey);
+        if (typeof mp.name !== 'string' || !mp.name.trim() || mp.name.trim().length > 80 || CTRL_OR_BIDI_RE.test(mp.name)) {
           fail(`Invalid modelProvider name on ${mp.id}`);
         }
         if (!VALID_MODEL_PROVIDER_PROTOCOLS.has(mp.protocol)) {
           fail(`Invalid modelProvider protocol on ${mp.id}: ${mp.protocol}`);
+        }
+        if (mp.description !== undefined) {
+          if (typeof mp.description !== 'string' || !mp.description.trim() || mp.description.trim().length > 200 || CTRL_OR_BIDI_RE.test(mp.description)) {
+            fail(`Invalid modelProvider description on ${mp.id} (must be clean non-empty string <= 200 chars)`);
+          }
         }
         if (typeof mp.modelsAction !== 'string' || !actionMap.has(mp.modelsAction)) {
           fail(`modelProvider ${mp.id} modelsAction references undeclared action: ${mp.modelsAction}`);
@@ -544,6 +591,198 @@ function validateAndCollect(pluginDir) {
         }
         if (mp.usageAction !== undefined && (typeof mp.usageAction !== 'string' || !actionMap.has(mp.usageAction))) {
           fail(`modelProvider ${mp.id} usageAction references undeclared action: ${mp.usageAction}`);
+        }
+      }
+    }
+    if (meta.contributes.mcpServers !== undefined) {
+      const servers = meta.contributes.mcpServers;
+      if (!Array.isArray(servers) || servers.length > MAX_MCP_SERVERS) {
+        fail(`Invalid contributes.mcpServers (must be array with at most ${MAX_MCP_SERVERS} items)`);
+      }
+      const serverIds = new Set();
+      for (const srv of servers) {
+        if (!isPlainObject(srv)) fail('Invalid contributes.mcpServers entry');
+        for (const key of Object.keys(srv)) {
+          if (!ALLOWED_MCP_SERVER_KEYS.has(key)) fail(`Invalid contributes.mcpServers field: ${key}`);
+        }
+        if (typeof srv.id !== 'string' || !NAMESPACE_RE.test(srv.id)) {
+          fail(`Invalid mcpServer id: ${srv?.id}`);
+        }
+        const srvIdKey = srv.id.toLowerCase();
+        if (serverIds.has(srvIdKey)) fail(`Duplicate mcpServer id: ${srv.id}`);
+        serverIds.add(srvIdKey);
+        if (typeof srv.name !== 'string' || !srv.name.trim() || srv.name.trim().length > 80 || CTRL_OR_BIDI_RE.test(srv.name)) {
+          fail(`Invalid mcpServer name on ${srv.id}`);
+        }
+        if (srv.description !== undefined) {
+          if (typeof srv.description !== 'string' || !srv.description.trim() || srv.description.trim().length > 200 || CTRL_OR_BIDI_RE.test(srv.description)) {
+            fail(`Invalid mcpServer description on ${srv.id} (must be clean non-empty string <= 200 chars)`);
+          }
+        }
+        if (typeof srv.transport !== 'string' || !VALID_MCP_TRANSPORTS.has(srv.transport)) {
+          fail(`Invalid mcpServer transport on ${srv.id}: ${srv.transport}`);
+        }
+        if (srv.exposure !== undefined && (typeof srv.exposure !== 'string' || !VALID_MCP_EXPOSURES.has(srv.exposure))) {
+          fail(`Invalid mcpServer exposure on ${srv.id}: ${srv.exposure}`);
+        }
+        if (srv.credentialsAction !== undefined) {
+          if (typeof srv.credentialsAction !== 'string' || !NAMESPACE_RE.test(srv.credentialsAction)) {
+            fail(`Invalid mcpServer ${srv.id} credentialsAction: ${srv.credentialsAction}`);
+          }
+          if (!meta.service || !actionMap.has(srv.credentialsAction)) {
+            fail(`mcpServer ${srv.id} credentialsAction requires declared service action: ${srv.credentialsAction}`);
+          }
+        }
+        if (srv.transport === 'http') {
+          if (srv.command !== undefined) fail(`mcpServer ${srv.id} command is disallowed when transport is 'http'`);
+          if (srv.args !== undefined) fail(`mcpServer ${srv.id} args is disallowed when transport is 'http'`);
+          if (srv.env !== undefined) fail(`mcpServer ${srv.id} env is disallowed when transport is 'http'`);
+          if (srv.url === undefined && srv.credentialsAction === undefined) {
+            fail(`mcpServer ${srv.id} with transport 'http' must declare url or credentialsAction`);
+          }
+          if (srv.url !== undefined) {
+            if (typeof srv.url !== 'string' || URL_UNSAFE_RE.test(srv.url)) {
+              fail(`Invalid mcpServer ${srv.id}.url`);
+            }
+            parseHttpsUrl(srv.url, `mcpServer ${srv.id}.url`);
+          }
+          if (srv.headers !== undefined) {
+            if (!isPlainObject(srv.headers)) fail(`Invalid mcpServer ${srv.id}.headers`);
+            const headerEntries = Object.entries(srv.headers);
+            if (headerEntries.length > MAX_MCP_HEADERS_ENTRIES) {
+              fail(`Invalid mcpServer ${srv.id}.headers (at most ${MAX_MCP_HEADERS_ENTRIES} entries)`);
+            }
+            for (const [hk, hv] of headerEntries) {
+              if (!MCP_HEADER_KEY_RE.test(hk)) fail(`Invalid mcpServer ${srv.id}.headers key: ${hk}`);
+              if (typeof hv !== 'string' || hv.length > MAX_MCP_VALUE_LEN || MCP_ARG_UNSAFE_RE.test(hv)) {
+                fail(`Invalid mcpServer ${srv.id}.headers value for ${hk}`);
+              }
+            }
+          }
+        } else {
+          if (srv.url !== undefined) fail(`mcpServer ${srv.id} url is disallowed when transport is 'stdio'`);
+          if (srv.headers !== undefined) fail(`mcpServer ${srv.id} headers is disallowed when transport is 'stdio'`);
+          if (typeof srv.command !== 'string' || !srv.command.trim() || srv.command.trim().length > 256 || CTRL_OR_BIDI_RE.test(srv.command) || MCP_SHELL_META_RE.test(srv.command)) {
+            fail(`Invalid mcpServer ${srv.id}.command (required clean string <= 256 chars without shell metacharacters)`);
+          }
+          if (srv.args !== undefined) {
+            if (!Array.isArray(srv.args) || srv.args.length > MAX_MCP_ARGS) {
+              fail(`Invalid mcpServer ${srv.id}.args (must be array with at most ${MAX_MCP_ARGS} items)`);
+            }
+            for (const arg of srv.args) {
+              if (typeof arg !== 'string' || arg.length > MAX_MCP_ARG_LEN || MCP_ARG_UNSAFE_RE.test(arg)) {
+                fail(`Invalid mcpServer ${srv.id}.args entry`);
+              }
+            }
+          }
+          if (srv.env !== undefined) {
+            if (!isPlainObject(srv.env)) fail(`Invalid mcpServer ${srv.id}.env`);
+            const envEntries = Object.entries(srv.env);
+            if (envEntries.length > MAX_MCP_ENV_ENTRIES) {
+              fail(`Invalid mcpServer ${srv.id}.env (at most ${MAX_MCP_ENV_ENTRIES} entries)`);
+            }
+            for (const [ek, ev] of envEntries) {
+              if (!MCP_ENV_KEY_RE.test(ek)) fail(`Invalid mcpServer ${srv.id}.env key: ${ek}`);
+              if (typeof ev !== 'string' || ev.length > MAX_MCP_VALUE_LEN || ev.includes('\0')) {
+                fail(`Invalid mcpServer ${srv.id}.env value for ${ek}`);
+              }
+            }
+          }
+        }
+        if (srv.domains !== undefined) {
+          if (!Array.isArray(srv.domains) || srv.domains.length > MAX_PLUGIN_DOMAINS) {
+            fail(`Invalid mcpServer ${srv.id}.domains (must be array with at most ${MAX_PLUGIN_DOMAINS} items)`);
+          }
+          const seenDomains = new Set();
+          for (const d of srv.domains) {
+            if (typeof d !== 'string' || !d.trim() || d.trim().length > MAX_DOMAIN_LEN || CTRL_OR_BIDI_RE.test(d)) {
+              fail(`Invalid mcpServer ${srv.id}.domains entry`);
+            }
+            const dKey = d.trim().toLowerCase();
+            if (seenDomains.has(dKey)) fail(`Duplicate mcpServer ${srv.id}.domains entry: ${d}`);
+            seenDomains.add(dKey);
+          }
+        }
+        if (srv.tags !== undefined) {
+          if (!Array.isArray(srv.tags) || srv.tags.length > MAX_ACTION_TAGS) {
+            fail(`Invalid mcpServer ${srv.id}.tags (must be array with at most ${MAX_ACTION_TAGS} items)`);
+          }
+          const seenTags = new Set();
+          for (const t of srv.tags) {
+            if (typeof t !== 'string' || !t.trim() || t.trim().length > MAX_ACTION_TAG_LEN || CTRL_OR_BIDI_RE.test(t)) {
+              fail(`Invalid mcpServer ${srv.id}.tags entry`);
+            }
+            const tKey = t.trim().toLowerCase();
+            if (seenTags.has(tKey)) fail(`Duplicate mcpServer ${srv.id}.tags entry: ${t}`);
+            seenTags.add(tKey);
+          }
+        }
+        if (srv.defaultSideEffect !== undefined && !VALID_MCP_DEFAULT_SIDE_EFFECTS.has(srv.defaultSideEffect)) {
+          fail(`Invalid mcpServer ${srv.id}.defaultSideEffect: ${srv.defaultSideEffect}`);
+        }
+        if (srv.timeoutMs !== undefined && (!Number.isInteger(srv.timeoutMs) || srv.timeoutMs < 5000 || srv.timeoutMs > 300000)) {
+          fail(`Invalid mcpServer ${srv.id}.timeoutMs (must be integer 5000..300000)`);
+        }
+      }
+    }
+  }
+
+  // Validate agents[] (Spec v2.3+ cross-harness role profiles)
+  if (meta.agents !== undefined) {
+    if (contractVersion !== 2) fail('agents requires compatibility.contractVersion === 2');
+    if (!Array.isArray(meta.agents) || meta.agents.length > MAX_PLUGIN_AGENTS) {
+      fail(`Invalid plugin.json agents (must be array with at most ${MAX_PLUGIN_AGENTS} items)`);
+    }
+    const seenAgentIds = new Set();
+    for (let i = 0; i < meta.agents.length; i += 1) {
+      const agent = meta.agents[i];
+      if (!isPlainObject(agent)) fail(`Invalid agents[${i}] declaration`);
+      for (const key of Object.keys(agent)) {
+        if (!ALLOWED_AGENT_KEYS.has(key)) fail(`Invalid agents[${i}] field: ${key}`);
+      }
+      if (typeof agent.id !== 'string' || !AGENT_ID_RE.test(agent.id)) {
+        fail(`Invalid agents[${i}].id: ${agent?.id}`);
+      }
+      const agentIdKey = agent.id.toLowerCase();
+      if (seenAgentIds.has(agentIdKey)) fail(`Duplicate agent id: ${agent.id}`);
+      seenAgentIds.add(agentIdKey);
+      if (typeof agent.name !== 'string' || !agent.name.trim() || agent.name.trim().length > 48 || CTRL_RE.test(agent.name)) {
+        fail(`Invalid agents[${i}].name on ${agent.id}`);
+      }
+      if (typeof agent.description !== 'string' || !agent.description.trim() || agent.description.trim().length > 180 || CTRL_RE.test(agent.description)) {
+        fail(`Invalid agents[${i}].description on ${agent.id}`);
+      }
+      if (typeof agent.promptFile !== 'string' || !isSafeRelativePluginPath(agent.promptFile) || !agent.promptFile.toLowerCase().endsWith('.md')) {
+        fail(`Invalid agents[${i}].promptFile on ${agent.id}: ${agent?.promptFile}`);
+      }
+      const promptEntry = files.get(agent.promptFile);
+      if (!promptEntry) {
+        fail(`Missing agents[${i}].promptFile on ${agent.id}: ${agent.promptFile}`);
+      }
+      if (promptEntry.size > MAX_AGENT_PROMPT_BYTES) {
+        fail(`agents[${i}].promptFile exceeds 32 KiB limit (${promptEntry.size} bytes): ${agent.promptFile}`);
+      }
+      if (agent.icon !== undefined && !VALID_ICONS.has(agent.icon)) {
+        fail(`Invalid agents[${i}].icon on ${agent.id}: ${agent.icon}`);
+      }
+      if (agent.recommendedSkills !== undefined) {
+        if (!Array.isArray(agent.recommendedSkills) || agent.recommendedSkills.length > MAX_AGENT_SKILLS) {
+          fail(`Invalid agents[${i}].recommendedSkills on ${agent.id} (must be array with at most ${MAX_AGENT_SKILLS} items)`);
+        }
+        for (const skill of agent.recommendedSkills) {
+          if (typeof skill !== 'string' || !skill.trim() || skill.trim().length > 80 || CTRL_RE.test(skill)) {
+            fail(`Invalid agents[${i}].recommendedSkills entry on ${agent.id}`);
+          }
+        }
+      }
+      if (agent.preferredHarnessId !== undefined) {
+        if (typeof agent.preferredHarnessId !== 'string' || !agent.preferredHarnessId.trim() || agent.preferredHarnessId.trim().length > 64 || CTRL_RE.test(agent.preferredHarnessId)) {
+          fail(`Invalid agents[${i}].preferredHarnessId on ${agent.id}`);
+        }
+      }
+      if (agent.preferredModelId !== undefined) {
+        if (typeof agent.preferredModelId !== 'string' || !agent.preferredModelId.trim() || agent.preferredModelId.trim().length > 160 || CTRL_RE.test(agent.preferredModelId)) {
+          fail(`Invalid agents[${i}].preferredModelId on ${agent.id}`);
         }
       }
     }
@@ -558,11 +797,13 @@ function validateAndCollect(pluginDir) {
     }
   }
   const hasPiResources = ['extensions', 'skills', 'prompts'].some((k) => Array.isArray(pi[k]) && pi[k].length > 0);
-  const hasV2 = Boolean(meta.service || meta.ui?.pages?.length || meta.ui?.slots?.length || meta.ui?.widgets?.length || meta.connectors?.length);
+  const hasV2McpServers = Array.isArray(meta.contributes?.mcpServers) && meta.contributes.mcpServers.length > 0;
+  const hasV2 = Boolean(meta.service || meta.ui?.pages?.length || meta.ui?.slots?.length || meta.ui?.widgets?.length || meta.connectors?.length || hasV2McpServers);
+  const hasV2Agents = Array.isArray(meta.agents) && meta.agents.length > 0;
   if (contractVersion === 1 && !hasPiResources) fail('Contract v1 requires non-empty pi resources');
-  if (contractVersion === 2 && !hasPiResources && !hasV2) fail('Plugin must declare at least one Pi or v2 resource');
+  if (contractVersion === 2 && !hasPiResources && !hasV2 && !hasV2Agents) fail('Plugin must declare at least one Pi or v2 resource');
   if (meta.category === 'business' && !(contractVersion === 2 && hasV2)) {
-    fail('business category requires contractVersion 2 with ui, service, or connectors');
+    fail('business category requires contractVersion 2 with ui, service, connectors, or contributes.mcpServers');
   }
 
   for (const rel of files.keys()) {
@@ -702,10 +943,733 @@ export function packPluginDirectory(pluginDir, outPath) {
   };
 }
 
-export function createPluginScaffold({ id, name, domain, author = 'Ibase Developer', outDir, connectorUrl, force = false }) {
+export const CREATE_TEMPLATES = Object.freeze([
+  'action-suite',
+  'pure-mcp',
+  'model-provider',
+  'daemon-remote',
+  'agent-profile',
+]);
+const VALID_CREATE_TEMPLATES = new Set(CREATE_TEMPLATES);
+
+function buildPureMcpTemplate({ id, trimmedName, domain, author, connectorUrl, targetDir, license }) {
+  const mcpServerId = id.length <= 60 ? `${id}-mcp` : id.slice(0, 64);
+  const endpointUrl = connectorUrl || 'https://mcp.example.com/v1';
+
+  const pkg = {
+    name: `@ibase-community/${id}`,
+    version: '0.1.0',
+    description: `${trimmedName} - Ibase Spec v2.4 pure MCP plugin (${domain})`,
+    author: author.trim(),
+    license: 'MIT',
+    private: true,
+    type: 'module',
+    keywords: ['ibase-plugin', 'pi-package', 'mcp', domain],
+    pi: { extensions: [], skills: [], prompts: [] },
+  };
+
+  const manifest = {
+    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
+    id,
+    name: trimmedName,
+    summary: `${trimmedName.slice(0, 140)} 外部 MCP 联邦插件（${domain}）`,
+    domains: [domain],
+    category: 'mcp',
+    distribution: 'market',
+    required: false,
+    compatibility: {
+      contractVersion: 2,
+      piVersion: '1.3.0',
+      platforms: ['win32', 'darwin', 'linux'],
+    },
+    capabilities: [
+      `${trimmedName} 外部 MCP 工具联邦检索（默认 federated，零常驻服务进程）`,
+    ],
+    changelog: '0.1.0 初始版本（由 ibase-plugin create --template pure-mcp 生成）',
+    contributes: {
+      mcpServers: [
+        {
+          id: mcpServerId,
+          name: `${trimmedName.slice(0, 68)} MCP`,
+          description: `${trimmedName.slice(0, 120)} 远程 HTTPS MCP 服务（默认 federated 联邦检索，不平铺注入上下文）`,
+          transport: 'http',
+          exposure: 'federated',
+          url: endpointUrl,
+          domains: [domain],
+          tags: ['mcp', domain, 'federated'],
+          defaultSideEffect: 'read',
+          timeoutMs: 30000,
+        },
+      ],
+    },
+  };
+
+  const readme = `# ${trimmedName} (\`${id}\`)
+
+基于 \`@ibase/plugin-sdk\` 生成的 **Ibase Spec v2.4 纯外部 MCP 联邦插件**（零 \`service\`、零 UI、零常驻进程）。
+
+## 工作方式
+
+- 默认使用 \`exposure: "federated"\`：外部 MCP 工具不会直接平铺注入 Agent 上下文，而是统一进入宿主 CapabilitySearch 索引，由 Agent 按需检索与调用。
+- 在 \`plugin.json\` 中修改 \`contributes.mcpServers[0].url\` 为你的远程 HTTPS MCP 端点即可生效。
+
+## 进阶配置指引
+
+### 1. 动态短期凭据（\`credentialsAction\`）
+
+如果上游 MCP 端点需要动态 OAuth Token 或租户级请求头，**禁止**将密钥硬编码在 \`plugin.json\`，请补充极薄 \`service\` 与 \`ui-only\` 凭据签发动作：
+
+\`\`\`jsonc
+// plugin.json 片段示例：
+// "service": {
+//   "entry": "dist/service.mjs",
+//   "idleTimeoutMs": 60000,
+//   "actions": [
+//     {
+//       "name": "mcp.credentials",
+//       "title": "签发 MCP 短期凭据",
+//       "sideEffect": "read",
+//       "exposure": "ui-only"
+//     }
+//   ]
+// },
+// "contributes": {
+//   "mcpServers": [
+//     {
+//       "id": "${mcpServerId}",
+//       "name": "${trimmedName.slice(0, 68)} MCP",
+//       "transport": "http",
+//       "exposure": "federated",
+//       "credentialsAction": "mcp.credentials"
+//       // credentialsAction 返回 { ok: true, data: { serverId, url, headers: { Authorization: "Bearer <short-lived-token>" }, expiresAt } }
+//     }
+//   ]
+// }
+\`\`\`
+
+### 2. 透传模式（\`exposure: "passthrough"\`）
+
+仅当宿主策略明确允许且需要将少量高频工具直接投影给 Agent 时，才将 \`exposure\` 从 \`"federated"\` 调整为 \`"passthrough"\`：
+
+\`\`\`jsonc
+// "exposure": "passthrough" // 默认与推荐始终为 "federated"，避免上下文工具爆炸
+\`\`\`
+
+## 校验、真机联调与打包发布
+
+\`\`\`bash
+# 1. 静态与 Spec v2.4 契约校验（无需客户端）
+ibase-plugin validate .
+
+# 2. 在安装版 Ibase 客户端中热重载真机联调
+ibase-plugin dev .
+
+# 3. 打包确定性发布 ZIP
+ibase-plugin pack . --out ./${id}-0.1.0.zip
+\`\`\`
+`;
+
+  writeLf(path.join(targetDir, 'package.json'), JSON.stringify(pkg, null, 2));
+  writeLf(path.join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2));
+  writeLf(path.join(targetDir, 'README.md'), readme);
+  writeLf(path.join(targetDir, 'LICENSE'), license);
+}
+
+function buildModelProviderTemplate({ id, trimmedName, domain, author, connectorUrl, connectorOrigin, targetDir, license }) {
+  const providerId = id.slice(0, 64);
+  const baseApiUrl = connectorOrigin ? `${connectorOrigin}/v1` : 'https://api.example.com/v1';
+
+  const pkg = {
+    name: `@ibase-community/${id}`,
+    version: '0.1.0',
+    description: `${trimmedName} - Ibase Spec v2.4 model provider plugin (${domain})`,
+    author: author.trim(),
+    license: 'MIT',
+    private: true,
+    type: 'module',
+    keywords: ['ibase-plugin', 'pi-package', 'model-provider', domain],
+    pi: { extensions: [], skills: [], prompts: [] },
+  };
+
+  const manifest = {
+    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
+    id,
+    name: trimmedName,
+    summary: `${trimmedName.slice(0, 140)} OpenAI 兼容模型供应商插件（${domain}）`,
+    domains: [domain, 'ai-provider'].filter((v, i, arr) => arr.indexOf(v) === i),
+    category: 'business',
+    distribution: 'market',
+    required: false,
+    compatibility: {
+      contractVersion: 2,
+      piVersion: '1.3.0',
+      platforms: ['win32', 'darwin', 'linux'],
+    },
+    capabilities: [
+      `${trimmedName} OpenAI 兼容模型目录、短期凭据签发与用量查询`,
+      '零依赖 Node 24 模型供应商服务进程（dist/service.mjs）',
+    ],
+    changelog: '0.1.0 初始版本（由 ibase-plugin create --template model-provider 生成）',
+    storage: { namespace: providerId, schemaVersion: 1, engine: 'kv' },
+    ...(connectorUrl ? {
+      connectors: [{
+        id: 'provider-gateway',
+        name: `${trimmedName.slice(0, 60)} 推理网关`,
+        loginUrl: connectorUrl,
+        allowedOrigins: [connectorOrigin],
+      }],
+    } : {}),
+    service: {
+      entry: 'dist/service.mjs',
+      idleTimeoutMs: 60000,
+      actions: [
+        {
+          name: 'models.list',
+          title: '获取可用模型列表',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain: 'ai-provider',
+          tags: ['models', 'provider', 'list'],
+          description: '返回当前模型供应商支持的 OpenAI 兼容模型清单',
+        },
+        {
+          name: 'models.credentials',
+          title: '签发短期推理凭据',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain: 'ai-provider',
+          tags: ['models', 'credentials', 'token'],
+          description: '向宿主签发仅存内存的短期推理网关地址与令牌',
+        },
+        {
+          name: 'models.usage',
+          title: '查询用量与配额',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain: 'ai-provider',
+          tags: ['models', 'usage', 'quota'],
+          description: '返回当前模型供应商的配额余额与使用统计',
+        },
+      ],
+    },
+    contributes: {
+      modelProviders: [
+        {
+          id: providerId,
+          name: trimmedName.slice(0, 80),
+          protocol: 'openai-compatible',
+          description: `${trimmedName.slice(0, 140)} OpenAI 兼容模型供应商`,
+          modelsAction: 'models.list',
+          credentialsAction: 'models.credentials',
+          usageAction: 'models.usage',
+        },
+      ],
+    },
+  };
+
+  const serviceMjs = `// Ibase Spec v2.4 模型供应商服务入口（零外部依赖，支持 modelsAction / credentialsAction / usageAction）。
+const PROVIDER_ID = ${JSON.stringify(providerId)};
+const DEFAULT_BASE_URL = ${JSON.stringify(baseApiUrl)};
+
+function okEnvelope(data, ctx) {
+  return {
+    ok: true,
+    data,
+    meta: {
+      fetchedAt: new Date().toISOString(),
+      ...(ctx?.traceId ? { traceId: ctx.traceId } : {}),
+      ...(ctx?.requestId ? { requestId: ctx.requestId } : {}),
+    },
+  };
+}
+
+export default {
+  actions: {
+    async 'models.list'(_params = {}, ctx) {
+      ctx?.log?.info('Listing models for provider', { providerId: PROVIDER_ID });
+      return okEnvelope({
+        providerId: PROVIDER_ID,
+        available: true,
+        defaultModelId: 'demo-chat-v1',
+        models: [
+          {
+            id: 'demo-chat-v1',
+            name: 'Demo Chat v1',
+            contextWindow: 128000,
+            maxOutputTokens: 8192,
+            reasoning: false,
+            vision: false,
+            tools: true,
+            inputModalities: ['text'],
+            tags: ['chat', 'tools'],
+          },
+        ],
+      }, ctx);
+    },
+
+    async 'models.credentials'(params = {}, ctx) {
+      // 生产环境请从受控连接凭据库或短期 Token 交换接口签发，严禁在源码中硬编码密钥或写入日志。
+      const storedUrl = await ctx?.storage?.get?.('provider:baseUrl');
+      const storedToken = await ctx?.storage?.get?.('provider:token');
+      const baseUrl = typeof storedUrl === 'string' && storedUrl.startsWith('https://')
+        ? storedUrl
+        : DEFAULT_BASE_URL;
+      const key = typeof storedToken === 'string' && storedToken.trim()
+        ? storedToken.trim()
+        : 'dev-short-tok';
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      ctx?.log?.info('Issued short-lived model credentials', {
+        providerId: PROVIDER_ID,
+        modelId: typeof params.modelId === 'string' ? params.modelId : undefined,
+        expiresAt,
+      });
+      return okEnvelope({
+        providerId: PROVIDER_ID,
+        protocol: 'openai-compatible',
+        baseUrl,
+        apiKey: key,
+        expiresAt,
+        refreshBeforeSeconds: 120,
+      }, ctx);
+    },
+
+    async 'models.usage'(_params = {}, ctx) {
+      return okEnvelope({
+        providerId: PROVIDER_ID,
+        available: true,
+        currency: 'USD',
+        unit: 'credits',
+        balance: 100,
+        used: 0,
+        quota: 100,
+        planName: 'Starter',
+        statusText: 'ok',
+        updatedAt: new Date().toISOString(),
+      }, ctx);
+    },
+  },
+  async dispose() {},
+};
+`;
+
+  const readme = `# ${trimmedName} (\`${id}\`)
+
+基于 \`@ibase/plugin-sdk\` 生成的 **Ibase Spec v2.4 模型供应商插件**（\`contributes.modelProviders[]\`）。
+
+## 契约动作
+
+- \`models.list\`（\`modelsAction\`）：返回 OpenAI 兼容模型清单
+- \`models.credentials\`（\`credentialsAction\`）：签发仅存宿主内存的短期推理凭据（HTTPS \`baseUrl\`、\`apiKey\`、ISO-8601 \`expiresAt\`）
+- \`models.usage\`（\`usageAction\`）：返回额度、余额与状态摘要
+
+## 校验、单测与打包发布
+
+\`\`\`bash
+# 1. 静态与 Spec v2.4 契约校验
+ibase-plugin validate .
+
+# 2. 在安装版 Ibase 客户端中热重载联调
+ibase-plugin dev .
+
+# 3. 打包确定性发布 ZIP
+ibase-plugin pack . --out ./${id}-0.1.0.zip
+\`\`\`
+`;
+
+  writeLf(path.join(targetDir, 'package.json'), JSON.stringify(pkg, null, 2));
+  writeLf(path.join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2));
+  writeLf(path.join(targetDir, 'dist', 'service.mjs'), serviceMjs);
+  writeLf(path.join(targetDir, 'README.md'), readme);
+  writeLf(path.join(targetDir, 'LICENSE'), license);
+}
+
+function buildDaemonRemoteTemplate({ id, trimmedName, domain, author, connectorUrl, connectorOrigin, targetDir, license }) {
+  const ns = id.slice(0, 64);
+  const channelLoginUrl = connectorUrl || 'https://remote.example.com';
+  const channelOrigin = connectorOrigin || 'https://remote.example.com';
+
+  const pkg = {
+    name: `@ibase-community/${id}`,
+    version: '0.1.0',
+    description: `${trimmedName} - Ibase Spec v2.4 daemon remote collaboration plugin (${domain})`,
+    author: author.trim(),
+    license: 'MIT',
+    private: true,
+    type: 'module',
+    keywords: ['ibase-plugin', 'pi-package', 'daemon', 'remote', domain],
+    pi: { extensions: [], skills: [], prompts: [] },
+  };
+
+  const manifest = {
+    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
+    id,
+    name: trimmedName,
+    summary: `${trimmedName.slice(0, 140)} 常驻守护进程与远程协同插件（${domain}）`,
+    domains: [domain],
+    category: 'business',
+    distribution: 'market',
+    required: false,
+    compatibility: {
+      contractVersion: 2,
+      piVersion: '1.3.0',
+      platforms: ['win32', 'darwin', 'linux'],
+    },
+    capabilities: [
+      `${trimmedName} 常驻守护进程（lifecycle: daemon）与指数退避断线重连`,
+      '宿主远程通知/审批事件订阅与受控会话协同（service.remote）',
+    ],
+    changelog: '0.1.0 初始版本（由 ibase-plugin create --template daemon-remote 生成）',
+    storage: { namespace: ns, schemaVersion: 1, engine: 'kv' },
+    connectors: [
+      {
+        id: 'remote-channel',
+        name: `${trimmedName.slice(0, 60)} 远程通道`,
+        loginUrl: channelLoginUrl,
+        allowedOrigins: [channelOrigin],
+      },
+    ],
+    service: {
+      entry: 'dist/service.mjs',
+      lifecycle: 'daemon',
+      remote: {
+        events: [
+          'notification',
+          'task_progress',
+          'approval_request',
+          'approval_resolved',
+          'question_request',
+          'question_resolved',
+        ],
+        controls: [
+          'session',
+          'interaction',
+          'scheduler',
+          'channel_secrets',
+        ],
+      },
+      actions: [
+        {
+          name: 'channel.status',
+          title: '查询常驻通道状态',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain,
+          tags: ['remote', 'daemon', 'status'],
+          description: '返回长连接在线状态、重连次数与最近收到事件摘要',
+        },
+        {
+          name: 'channel.reconnect',
+          title: '手动触发重连',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain,
+          tags: ['remote', 'daemon', 'reconnect'],
+          description: '重置退避计数器并重新建立远程协同通道连接',
+        },
+        {
+          name: 'channel.sendTest',
+          title: '发送测试通知',
+          sideEffect: 'write',
+          exposure: 'ui-only',
+          domain,
+          tags: ['remote', 'notification', 'test'],
+          description: '向已绑定的远程通道发送一条测试通知消息',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              message: { type: 'string', minLength: 1, maxLength: 500 },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const serviceMjs = `// Ibase Spec v2.4 常驻远程协同守护进程入口（含指数退避重连状态机与宿主事件钩子）。
+const PLUGIN_ID = ${JSON.stringify(id)};
+const MIN_BACKOFF_MS = 1000;
+const MAX_BACKOFF_MS = 30000;
+
+let connectionState = 'idle'; // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'stopped'
+let reconnectAttempt = 0;
+let reconnectTimer = null;
+let lastConnectedAt = null;
+let lastEventSummary = null;
+let disposed = false;
+
+function okEnvelope(data, ctx) {
+  return {
+    ok: true,
+    data,
+    meta: {
+      fetchedAt: new Date().toISOString(),
+      ...(ctx?.traceId ? { traceId: ctx.traceId } : {}),
+      ...(ctx?.requestId ? { requestId: ctx.requestId } : {}),
+    },
+  };
+}
+
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function computeBackoffMs(attempt) {
+  return Math.min(MAX_BACKOFF_MS, MIN_BACKOFF_MS * Math.pow(2, Math.max(0, attempt - 1)));
+}
+
+async function connect(ctx) {
+  if (disposed) return;
+  clearReconnectTimer();
+  connectionState = 'connecting';
+  try {
+    // 在此建立你的 WebSocket / Stream 长连接；若连接中断请调用 scheduleReconnect(ctx, reason)。
+    connectionState = 'connected';
+    reconnectAttempt = 0;
+    lastConnectedAt = new Date().toISOString();
+    ctx?.log?.info('Daemon remote channel connected', { pluginId: PLUGIN_ID, lastConnectedAt });
+  } catch (err) {
+    scheduleReconnect(ctx, err instanceof Error ? err.message : String(err));
+  }
+}
+
+function scheduleReconnect(ctx, reason = 'disconnected') {
+  if (disposed) return;
+  clearReconnectTimer();
+  reconnectAttempt += 1;
+  connectionState = 'reconnecting';
+  const delayMs = computeBackoffMs(reconnectAttempt);
+  ctx?.log?.warn('Scheduling daemon reconnect', { pluginId: PLUGIN_ID, attempt: reconnectAttempt, delayMs, reason });
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    void connect(ctx);
+  }, delayMs);
+}
+
+export default {
+  async start(ctx) {
+    disposed = false;
+    await connect(ctx);
+  },
+
+  async onRemoteEvent(event, ctx) {
+    lastEventSummary = {
+      type: event?.type || 'unknown',
+      receivedAt: new Date().toISOString(),
+    };
+    ctx?.log?.info('Received host remote event', lastEventSummary);
+  },
+
+  actions: {
+    async 'channel.status'(_params = {}, ctx) {
+      const grant = await ctx?.remote?.grantStatus?.();
+      return okEnvelope({
+        pluginId: PLUGIN_ID,
+        state: connectionState,
+        reconnectAttempt,
+        lastConnectedAt,
+        lastEventSummary,
+        remoteGranted: Boolean(grant?.granted),
+      }, ctx);
+    },
+
+    async 'channel.reconnect'(_params = {}, ctx) {
+      reconnectAttempt = 0;
+      await connect(ctx);
+      return okEnvelope({ state: connectionState, lastConnectedAt }, ctx);
+    },
+
+    async 'channel.sendTest'(params = {}, ctx) {
+      const message = typeof params.message === 'string' && params.message.trim()
+        ? params.message.trim()
+        : 'Ibase daemon remote test notification';
+      ctx?.log?.info('Sending test notification', { messageLength: message.length });
+      return okEnvelope({ sent: true, state: connectionState, message }, ctx);
+    },
+  },
+
+  async dispose() {
+    disposed = true;
+    clearReconnectTimer();
+    connectionState = 'stopped';
+  },
+};
+`;
+
+  const readme = `# ${trimmedName} (\`${id}\`)
+
+基于 \`@ibase/plugin-sdk\` 生成的 **Ibase Spec v2.4 常驻守护进程与远程协同插件**（\`service.lifecycle: "daemon"\` + \`service.remote\`）。
+
+## 核心特性
+
+- \`service.lifecycle: "daemon"\`：常驻后台服务进程，内置指数退避断线重连骨架（\`dist/service.mjs\`）。
+- \`service.remote\`：声明需要接收的宿主事件（\`notification\`、\`task_progress\`、\`approval_request\` 等）与远程控制能力（\`session\`、\`interaction\`、\`scheduler\`、\`channel_secrets\`）。
+- \`connectors[]\`：显式声明 \`allowedOrigins\` 白名单以满足 \`channel_secrets\` 安全门禁。
+
+## 校验、真机联调与打包发布
+
+\`\`\`bash
+# 1. 静态与 Spec v2.4 契约校验
+ibase-plugin validate .
+
+# 2. 在安装版 Ibase 客户端中热重载联调
+ibase-plugin dev .
+
+# 3. 打包确定性发布 ZIP
+ibase-plugin pack . --out ./${id}-0.1.0.zip
+\`\`\`
+`;
+
+  writeLf(path.join(targetDir, 'package.json'), JSON.stringify(pkg, null, 2));
+  writeLf(path.join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2));
+  writeLf(path.join(targetDir, 'dist', 'service.mjs'), serviceMjs);
+  writeLf(path.join(targetDir, 'README.md'), readme);
+  writeLf(path.join(targetDir, 'LICENSE'), license);
+}
+
+function buildAgentProfileTemplate({ id, trimmedName, domain, author, targetDir, license }) {
+  const agentId = id.length >= 2 ? id.slice(0, 48) : `${id}-agent`;
+  const skillId = id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '') || 'expert-skill';
+  const promptRelPath = `prompts/${agentId}.md`;
+  const skillRelDir = `skills/${skillId}`;
+
+  const pkg = {
+    name: `@ibase-community/${id}`,
+    version: '0.1.0',
+    description: `${trimmedName} - Ibase Spec v2.4 expert agent & skill pack (${domain})`,
+    author: author.trim(),
+    license: 'MIT',
+    private: true,
+    type: 'module',
+    keywords: ['ibase-plugin', 'pi-package', 'agent', 'skill', domain],
+    pi: {
+      extensions: [],
+      skills: [skillRelDir],
+      prompts: [],
+    },
+  };
+
+  const manifest = {
+    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
+    id,
+    name: trimmedName,
+    summary: `${trimmedName.slice(0, 140)} 跨 Harness 专家角色与技能包（${domain}）`,
+    domains: [domain],
+    category: 'agent',
+    distribution: 'market',
+    required: false,
+    compatibility: {
+      contractVersion: 2,
+      piVersion: '1.3.0',
+      platforms: ['win32', 'darwin', 'linux'],
+    },
+    capabilities: [
+      `${trimmedName} 跨 Harness 专家角色定义（${promptRelPath}）`,
+      `配套领域执行技能（${skillRelDir}/SKILL.md），零服务进程与 UI 依赖`,
+    ],
+    changelog: '0.1.0 初始版本（由 ibase-plugin create --template agent-profile 生成）',
+    agents: [
+      {
+        id: agentId,
+        name: trimmedName.slice(0, 48),
+        description: `${trimmedName.slice(0, 120)} 专家角色配置与推荐技能包（${domain}）`,
+        promptFile: promptRelPath,
+        icon: 'sparkles',
+        recommendedSkills: [skillId],
+      },
+    ],
+  };
+
+  const promptMd = `# ${trimmedName}
+
+你是一位专注于 **${domain}** 领域的专家型智能体角色（\`${agentId}\`）。
+
+## 核心职责
+
+1. 在动手修改或执行写操作前，先澄清目标范围、约束条件与验收标准。
+2. 优先调用推荐技能 \`${skillId}\` 中的标准流程完成诊断、拆解与交付。
+3. 所有结论均应给出可验证的依据，不猜测、不编造未核实的数据。
+
+## 输出规范
+
+- 结论先行，分点列出发现、建议与下一步行动项。
+- 涉及风险或变更时，明确标注影响范围与回滚方案。
+`;
+
+  const skillDesc = `${trimmedName.slice(0, 120)} 领域标准作业技能（${domain}）`;
+  const skillMd = `---
+name: ${skillId}
+description: ${JSON.stringify(skillDesc)}
+---
+
+# ${trimmedName} Skill (\`${skillId}\`)
+
+## 适用场景
+
+当用户需要处理 **${domain}** 领域的分析、巡检、规划或标准流程交付时触发本技能。
+
+## 执行步骤
+
+1. **收集上下文**：确认输入目标、关键指标与边界条件。
+2. **结构化分析**：按优先级拆解问题，识别关键风险与阻塞项。
+3. **形成交付物**：输出清晰的结论摘要、可执行清单与验证方式。
+`;
+
+  const readme = `# ${trimmedName} (\`${id}\`)
+
+基于 \`@ibase/plugin-sdk\` 生成的 **Ibase Spec v2.4 专家角色与技能包插件**（零 \`service\`、零 UI）。
+
+## 目录结构
+
+- \`plugin.json\`：声明跨 Harness \`agents[]\` 角色清单
+- \`${promptRelPath}\`：角色系统提示词（须 <= 32 KiB）
+- \`${skillRelDir}/SKILL.md\`：配套领域技能（通过 \`package.json\` 的 \`pi.skills\` 声明）
+
+## 校验、真机联调与打包发布
+
+\`\`\`bash
+# 1. 静态与 Spec v2.4 契约校验
+ibase-plugin validate .
+
+# 2. 在安装版 Ibase 客户端中热重载联调
+ibase-plugin dev .
+
+# 3. 打包确定性发布 ZIP
+ibase-plugin pack . --out ./${id}-0.1.0.zip
+\`\`\`
+`;
+
+  writeLf(path.join(targetDir, 'package.json'), JSON.stringify(pkg, null, 2));
+  writeLf(path.join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2));
+  writeLf(path.join(targetDir, 'prompts', `${agentId}.md`), promptMd);
+  writeLf(path.join(targetDir, 'skills', skillId, 'SKILL.md'), skillMd);
+  writeLf(path.join(targetDir, 'README.md'), readme);
+  writeLf(path.join(targetDir, 'LICENSE'), license);
+}
+
+export function createPluginScaffold({
+  id,
+  name,
+  domain = 'general',
+  author = 'Ibase Developer',
+  outDir,
+  connectorUrl,
+  template = 'action-suite',
+  force = false,
+}) {
   if (!id || !PLUGIN_ID_RE.test(id)) fail('Invalid --id (use lowercase letters, digits, ., _, -)');
   if (!name || !name.trim() || CTRL_RE.test(name)) fail('Invalid --name');
   if (!VALID_DOMAINS.has(domain)) fail(`Invalid --domain (expected one of: ${[...VALID_DOMAINS].join(', ')})`);
+  if (typeof template !== 'string' || !VALID_CREATE_TEMPLATES.has(template)) {
+    fail(`Invalid --template: ${template} (expected one of: ${CREATE_TEMPLATES.join(', ')})`);
+  }
 
   let connectorOrigin;
   if (connectorUrl) {
@@ -718,10 +1682,34 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
     fail(`Output directory is not empty: ${targetDir} (pass --force to overwrite)`);
   }
 
+  const trimmedName = name.trim();
+  const license = `MIT License\n\nCopyright (c) ${new Date().getFullYear()} ${author.trim()}\n`;
+
+  if (template === 'pure-mcp') {
+    buildPureMcpTemplate({ id, trimmedName, domain, author, connectorUrl, targetDir, license });
+    const summary = validatePluginDirectory(targetDir);
+    return { dir: targetDir, template, ...summary };
+  }
+  if (template === 'model-provider') {
+    buildModelProviderTemplate({ id, trimmedName, domain, author, connectorUrl, connectorOrigin, targetDir, license });
+    const summary = validatePluginDirectory(targetDir);
+    return { dir: targetDir, template, ...summary };
+  }
+  if (template === 'daemon-remote') {
+    buildDaemonRemoteTemplate({ id, trimmedName, domain, author, connectorUrl, connectorOrigin, targetDir, license });
+    const summary = validatePluginDirectory(targetDir);
+    return { dir: targetDir, template, ...summary };
+  }
+  if (template === 'agent-profile') {
+    buildAgentProfileTemplate({ id, trimmedName, domain, author, targetDir, license });
+    const summary = validatePluginDirectory(targetDir);
+    return { dir: targetDir, template, ...summary };
+  }
+
   const pkg = {
     name: `@ibase-community/${id}`,
     version: '0.1.0',
-    description: `${name.trim()} - Ibase Spec v2.3 business plugin (${domain})`,
+    description: `${trimmedName} - Ibase Spec v2.4 business plugin (${domain})`,
     author: author.trim(),
     license: 'MIT',
     private: true,
@@ -731,10 +1719,10 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
   };
 
   const manifest = {
-    $schema: 'https://ibase.dev/schemas/plugin.v2.3.schema.json',
+    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
     id,
-    name: name.trim(),
-    summary: `${name.trim()} 业务插件（${domain}）`,
+    name: trimmedName,
+    summary: `${trimmedName} 业务插件（${domain}）`,
     domains: [domain],
     category: 'business',
     distribution: 'market',
@@ -745,15 +1733,15 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
       platforms: ['win32', 'darwin', 'linux'],
     },
     capabilities: [
-      `${name.trim()} 工作台只读卡片与专页`,
+      `${trimmedName} 工作台只读卡片与专页`,
       '模块化 Node 24 零依赖服务进程（dist/service/ 按职责分层 + 10 类标准错误码 + ctx.log 结构化日志）',
     ],
     changelog: '0.1.0 初始版本（由 ibase-plugin create 生成）',
-    storage: { namespace: id, schemaVersion: 1, engine: 'both' },
+    storage: { namespace: id.slice(0, 64), schemaVersion: 1, engine: 'both' },
     ...(connectorUrl ? {
       connectors: [{
         id: 'primary',
-        name: `${name.trim()} 业务连接`,
+        name: `${trimmedName} 业务连接`,
         loginUrl: connectorUrl,
         allowedOrigins: [connectorOrigin],
       }],
@@ -767,6 +1755,8 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
           title: '读取概览指标',
           sideEffect: 'read',
           exposure: 'agent',
+          domain,
+          tags: ['概览', '指标', 'overview', 'metrics'],
           description: '返回工作台指标卡片与概览页只读汇总指标',
           inputSchema: {
             type: 'object',
@@ -778,6 +1768,8 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
           title: '保存记录备注',
           sideEffect: 'write',
           exposure: 'agent',
+          domain,
+          tags: ['备注', '记录', 'note', 'record'],
           description: '经宿主审批后将备注写入隔离存储',
           inputSchema: {
             type: 'object',
@@ -795,7 +1787,7 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
         { id: 'overview', title: '概览工作台', entry: 'dist/ui/overview.html', icon: 'layout-grid', iconTone: 'blue', placement: 'main' },
       ],
       slots: [
-        { id: 'sidebar-entry', slot: 'sidebar.nav.plugins', label: name.trim().slice(0, 40), icon: 'layout-grid', iconTone: 'blue', order: 10, action: { type: 'openPage', pageId: 'overview' } },
+        { id: 'sidebar-entry', slot: 'sidebar.nav.plugins', label: trimmedName.slice(0, 40), icon: 'layout-grid', iconTone: 'blue', order: 10, action: { type: 'openPage', pageId: 'overview' } },
       ],
       widgets: [
         { id: 'summary-metrics', title: '核心概览指标', kind: 'metric', domain, defaultSpan: 'sm', icon: 'activity', iconTone: 'blue', action: 'getOverviewMetrics', refreshTtlSeconds: 60, drillPageId: 'overview' },
@@ -805,7 +1797,7 @@ export function createPluginScaffold({ id, name, domain, author = 'Ibase Develop
 
   const envelopeMjs = `// 共享响应信封、错误码与常量（所有业务模块统一复用，禁止散落硬编码）。
 export const PLUGIN_ID = ${JSON.stringify(id)};
-export const PLUGIN_NAME = ${JSON.stringify(name.trim())};
+export const PLUGIN_NAME = ${JSON.stringify(trimmedName)};
 export const CALIBER = 'local-scaffold-demo';
 export const NOTES_KEY = 'scaffold:notes';
 
@@ -897,12 +1889,12 @@ export default {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${name.trim()}</title>
+  <title>${trimmedName}</title>
   <link rel="stylesheet" href="/_host/kit.css" />
 </head>
 <body class="ib-page">
   <header class="ib-page-head">
-    <h1>${name.trim()}</h1>
+    <h1>${trimmedName}</h1>
     <button id="btn-refresh" type="button" class="ib-btn ib-btn-primary">刷新指标</button>
   </header>
   <section id="output" class="ib-banner" role="status">加载中…</section>
@@ -927,7 +1919,7 @@ export default {
 })();
 `;
 
-  const readme = `# ${name.trim()} (\`${id}\`)
+  const readme = `# ${trimmedName} (\`${id}\`)
 
 基于 \`@ibase/plugin-sdk\` 生成的 Ibase Spec v2.2+ 模块化业务插件。
 
@@ -953,8 +1945,6 @@ ibase-plugin pack . --out ./${id}-0.1.0.zip
 \`\`\`
 `;
 
-  const license = `MIT License\n\nCopyright (c) ${new Date().getFullYear()} ${author.trim()}\n`;
-
   writeLf(path.join(targetDir, 'package.json'), JSON.stringify(pkg, null, 2));
   writeLf(path.join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2));
   writeLf(path.join(targetDir, 'dist', 'service', 'index.mjs'), serviceIndexMjs);
@@ -967,7 +1957,7 @@ ibase-plugin pack . --out ./${id}-0.1.0.zip
   writeLf(path.join(targetDir, 'LICENSE'), license);
 
   const summary = validatePluginDirectory(targetDir);
-  return { dir: targetDir, ...summary };
+  return { dir: targetDir, template, ...summary };
 }
 
 export function detectInstalledIbaseClient(explicitPath) {
@@ -1004,7 +1994,7 @@ export function initPluginWorkspace({
   domain = 'general',
   author = 'Ibase Developer',
   clientPath,
-  sdkVersion = '^2.3.0',
+  sdkVersion = '^2.4.0',
   force = false,
 } = {}) {
   const root = path.resolve(targetDir);
@@ -1302,11 +2292,11 @@ function parseFlags(args) {
 }
 
 function printHelp() {
-  console.log(`ibase-plugin (Ibase Spec v2.3 SDK CLI)
+  console.log(`ibase-plugin (Ibase Spec v2.4 SDK CLI)
 
 Usage:
   ibase-plugin init-workspace [targetDir] [--name "<Workspace>"] [--first-plugin <id>] [--first-name "<Name>"] [--domain <domain>] [--client <path>] [--force]
-  ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--with-connector <httpsUrl>] [--out <dir>] [--force]
+  ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--template <action-suite|pure-mcp|model-provider|daemon-remote|agent-profile>] [--with-connector <httpsUrl>] [--out <dir>] [--force]
   ibase-plugin validate <pluginDir>
   ibase-plugin pack <pluginDir> [--out <file.zip>]
   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
@@ -1350,6 +2340,9 @@ async function main() {
     return;
   }
   if (cmd === 'create') {
+    if (flags.template === true) {
+      fail(`Missing value for --template (expected one of: ${CREATE_TEMPLATES.join(', ')})`);
+    }
     const res = createPluginScaffold({
       id: flags.id,
       name: flags.name,
@@ -1357,9 +2350,10 @@ async function main() {
       author: flags.author,
       outDir: flags.out || positionals[0],
       connectorUrl: flags['with-connector'],
+      template: flags.template !== undefined ? flags.template : 'action-suite',
       force: flags.force === true,
     });
-    console.log(`CREATED ${res.id}@${res.version} (${res.fileCount} files, ${res.totalBytes} bytes) -> ${res.dir}`);
+    console.log(`CREATED ${res.id}@${res.version} [${res.template}] (${res.fileCount} files, ${res.totalBytes} bytes) -> ${res.dir}`);
     return;
   }
   if (cmd === 'validate') {

@@ -10,6 +10,11 @@ import type {
   PluginControlResult,
   PluginExportedCookieItem,
   PluginInboxItem,
+  PluginMcpServerContribution,
+  PluginModelProviderContribution,
+  PluginModelProviderCredentialsResponse,
+  PluginModelProviderModelsResponse,
+  PluginModelProviderUsageResponse,
   PluginServiceContext,
   PluginServiceModule,
 } from './ibase-plugin.js';
@@ -70,6 +75,7 @@ export declare function createPluginServiceContext(options?: {
   pluginId?: string;
   connectionId?: string;
   traceId?: string;
+  parentTraceId?: string;
   requestId?: string;
   connections?: BusinessConnectionSummary[];
   secretsByConnection?: Record<string, Record<string, string>>;
@@ -83,3 +89,79 @@ export declare function createPluginServiceContext(options?: {
   exportedCookiesByConnection?: Record<string, PluginExportedCookieItem[]>;
   workspacePath?: string;
 }): Promise<PluginServiceContext & { _spies: PluginTestSpies }>;
+
+export interface AssertModelProviderContractOptions {
+  ctx?: PluginServiceContext;
+  pluginId?: string;
+  modelId?: string;
+  allowHttpLocalhost?: boolean;
+  minExpiryLeadMs?: number;
+  now?: () => number;
+}
+
+export interface AssertModelProviderContractResult {
+  models: PluginModelProviderModelsResponse;
+  credentials: PluginModelProviderCredentialsResponse;
+  usage?: PluginModelProviderUsageResponse;
+}
+
+export declare function assertModelProviderContract(
+  service: PluginServiceModule | { default?: PluginServiceModule },
+  providerDecl: PluginModelProviderContribution,
+  opts?: AssertModelProviderContractOptions,
+): Promise<AssertModelProviderContractResult>;
+
+export interface AssertMcpServerManifestContractResult {
+  count: number;
+  serverIds: string[];
+  servers: PluginMcpServerContribution[];
+}
+
+export declare function assertMcpServerManifestContract(
+  manifest: Pick<IbasePluginManifestV2, 'compatibility' | 'contributes' | 'service'>,
+  opts?: { allowEmpty?: boolean },
+): AssertMcpServerManifestContractResult;
+
+export interface MockMcpToolDefinition {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+  handler: (
+    args: Record<string, unknown>,
+    reqMeta: { headers: Record<string, string | string[] | undefined>; method: string; url: string },
+  ) => unknown | Promise<unknown>;
+}
+
+export interface MockMcpHttpServerRequestLog {
+  method: string;
+  url: string;
+  rpcMethod?: string;
+  headers: Record<string, string | string[] | undefined>;
+  body?: unknown;
+  authorized: boolean;
+  receivedAt: string;
+}
+
+export interface MockMcpHttpServerOptions {
+  path?: string;
+  serverName?: string;
+  serverVersion?: string;
+  protocolVersion?: string;
+  requiredHeaders?: Record<string, string>;
+  authenticate?: (headers: Record<string, string | string[] | undefined>) => boolean | Promise<boolean>;
+  onRequest?: (record: MockMcpHttpServerRequestLog) => void;
+}
+
+export interface MockMcpHttpServerHandle {
+  url: string;
+  port: number;
+  server: unknown;
+  requests: MockMcpHttpServerRequestLog[];
+  close(): Promise<void>;
+}
+
+export declare function createMockMcpHttpServer(
+  tools?: MockMcpToolDefinition[],
+  opts?: MockMcpHttpServerOptions,
+): Promise<MockMcpHttpServerHandle>;

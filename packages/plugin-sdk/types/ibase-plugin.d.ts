@@ -143,7 +143,7 @@ export interface IbasePluginServiceActionDeclaration {
   sideEffect: 'read' | 'write';
   /** 默认 'agent'；'ui-only' 仅允许插件界面内部调用，不向 Agent/远程通道/跨插件能力桥暴露。 */
   exposure?: 'agent' | 'ui-only';
-  /** 可选模块/业务域分组（<=40 字符），用于通用 MCP 检索与上下文加权。 */
+  /** 可选模块/业务域分组（<=48 字符），用于通用 MCP 检索与上下文加权。 */
   domain?: string;
   /** 可选检索同义词标签（最多 16 项，每项 <=40 字符），用于 L1 词法召回。 */
   tags?: string[];
@@ -159,13 +159,95 @@ export interface PluginModelProviderContribution {
   id: string;
   name: string;
   protocol: PluginModelProviderProtocol;
+  /** 可选模型供应商描述（<=200 字符）。 */
+  description?: string;
   modelsAction: string;
   credentialsAction: string;
   usageAction?: string;
 }
 
+export type PluginMcpServerTransport = 'http' | 'stdio';
+
+export type PluginMcpServerExposure = 'federated' | 'passthrough';
+
+export interface PluginMcpServerContribution {
+  /** Stable MCP server identifier unique (case-insensitive) within this plugin. */
+  id: string;
+  /** Human-readable display name (1..80 clean chars). */
+  name: string;
+  /** Optional concise description (1..200 clean chars). */
+  description?: string;
+  /** Wire transport: remote HTTPS streamable HTTP ('http') or local stdio subprocess ('stdio'). */
+  transport: PluginMcpServerTransport;
+  /**
+   * Default 'federated': NEVER flat-injected into Agent context; indexed into unified
+   * CapabilitySearch and called via ibase_plugin_search / ibase_plugin_describe / ibase_plugin_invoke.
+   * 'passthrough' opts into direct MCP projection where permitted by host policy.
+   */
+  exposure?: PluginMcpServerExposure;
+  /** Remote HTTPS endpoint URL (transport === 'http' only; for 'http', either url or credentialsAction MUST be declared). */
+  url?: string;
+  /** Executable command for local stdio server (required when transport === 'stdio', disallowed for 'http'). */
+  command?: string;
+  /** Optional command arguments (transport === 'stdio' only, max 32 items, each <= 512 chars). */
+  args?: string[];
+  /** Optional static environment variables (transport === 'stdio' only, max 32 entries). */
+  env?: Record<string, string>;
+  /** Optional static HTTP headers (transport === 'http' only, max 32 entries). */
+  headers?: Record<string, string>;
+  /** Optional declared service action that resolves dynamic endpoint/headers/env credentials at runtime (requires service). */
+  credentialsAction?: string;
+  /** Optional business domain tags for unified CapabilitySearch routing (max 32 items, each 1..48 clean chars). */
+  domains?: string[];
+  /** Optional lexical retrieval tags (max 16 items, each 1..40 clean chars). */
+  tags?: string[];
+  /** Default side-effect classification for tools exposed by this MCP server (default 'write'). */
+  defaultSideEffect?: 'read' | 'write';
+  /** Optional per-call timeout in milliseconds (integer 5000..300000). */
+  timeoutMs?: number;
+}
+
+export interface PluginMcpServerCredentialsRequest {
+  serverId: string;
+  connectionId?: string;
+  forceRefresh?: boolean;
+}
+
+export interface PluginMcpServerCredentialsResponse {
+  serverId: string;
+  /** Optional dynamic HTTPS endpoint URL (supplies or overrides static url for http transport). */
+  url?: string;
+  /** Optional dynamic HTTP headers kept in host memory only and never logged. */
+  headers?: Record<string, string>;
+  /** Optional dynamic environment variables for stdio transport, kept in host memory only. */
+  env?: Record<string, string>;
+  /** Optional ISO-8601 expiration timestamp for short-lived credentials. */
+  expiresAt?: string;
+  /** Optional refresh lead time in seconds prior to expiresAt. */
+  refreshBeforeSeconds?: number;
+}
+
 export interface PluginContributesDeclaration {
   modelProviders?: PluginModelProviderContribution[];
+  mcpServers?: PluginMcpServerContribution[];
+}
+
+export interface PluginAgentProfileDeclaration {
+  /** 角色唯一标识（^[a-z0-9][a-z0-9._-]{1,47}$，插件内不区分大小写唯一）。 */
+  id: string;
+  /** 角色展示名称（1..48 字符）。 */
+  name: string;
+  /** 角色职责说明（1..180 字符）。 */
+  description: string;
+  icon?: IbasePluginIconName;
+  /** 插件目录内相对路径（如 prompts/ops-analyst.md，须存在且 <= 32 KiB），由主进程安全读取并投影给所有 Harness。 */
+  promptFile: string;
+  /** 可选推荐挂载的 Skills 名称（最多 8 项，每项 1..80 字符）。 */
+  recommendedSkills?: string[];
+  /** 可选推荐的默认执行引擎（1..64 字符，如 builtin-pi / claude-code / agy-cli）。 */
+  preferredHarnessId?: string;
+  /** 可选推荐模型 ID（1..160 字符）。 */
+  preferredModelId?: string;
 }
 
 export interface PluginModelProviderModelsRequest {
@@ -245,7 +327,7 @@ export interface IbasePluginManifestV2 {
   name: string;
   /** 可选一句话摘要（<=200 字符），供通用 MCP 插件地图与检索路由使用。 */
   summary?: string;
-  /** 可选插件业务域标识列表（最多 32 项），供通用 MCP 路由与上下文加权使用。 */
+  /** 可选插件业务域标识列表（最多 32 项，每项 <=48 字符），供通用 MCP 路由与上下文加权使用。 */
   domains?: string[];
   category?: 'business' | 'agent' | 'skill' | 'mcp';
   distribution: 'builtin' | 'market';
@@ -332,6 +414,8 @@ export interface IbasePluginManifestV2 {
     widgets?: IbasePluginWidgetDeclaration[];
   };
   contributes?: PluginContributesDeclaration;
+  /** 可选跨 Harness 通用角色清单（最多 8 项，须 compatibility.contractVersion === 2）。 */
+  agents?: PluginAgentProfileDeclaration[];
 }
 
 export type WorkspaceScopeMode = 'all' | 'preferred' | 'strict';
@@ -879,6 +963,8 @@ export interface PluginServiceContext {
   connectionId?: string;
   /** 本次调用链追踪 ID（跨轻信号、跨插件能力桥与日志贯通）。 */
   traceId: string;
+  /** 可选父调用链追踪 ID（跨插件调用或自动化编排透传）。 */
+  parentTraceId?: string;
   /** 单次服务动作调用请求 ID。 */
   requestId: string;
   /** 结构化脱敏日志器（写入宿主诊断缓冲与插件 logs/service-YYYY-MM-DD.jsonl）。 */
@@ -932,12 +1018,22 @@ export interface PluginServiceContext {
     grantStatus(): Promise<{ granted: boolean; grant?: unknown }>;
     requestAccess(reason?: string): Promise<{ granted: boolean; grant?: unknown }>;
     revokeAccess(): Promise<{ revoked: boolean }>;
+    audits?(limit?: number): Promise<unknown[]>;
     secrets: {
       read(connectionId: string): Promise<Record<string, string> | null>;
     };
+    channelSecrets?: {
+      save(connectionId: string, secrets: Record<string, string>): Promise<{ hasSecrets: boolean; keys: string[]; updatedAt?: string }>;
+      createConnection(input: Record<string, unknown>): Promise<{ id: string; connectorId: string; label: string }>;
+    };
     session: {
       status(): Promise<Record<string, unknown>>;
-      list(limit?: number): Promise<Array<Record<string, unknown>>>;
+      list(limitOrOptions?: number | Record<string, unknown>): Promise<Array<Record<string, unknown>>>;
+      listSessions?(limitOrOptions?: number | Record<string, unknown>): Promise<Array<Record<string, unknown>>>;
+      listWorkspaces?(): Promise<{ activeWorkspacePath?: string; workspaces: Array<{ workspacePath: string; name: string; sessionCount: number; archived: boolean }> }>;
+      listRoles?(): Promise<{ activeProfileId?: string; profiles: Array<{ id: string; name: string; source: 'builtin' | 'plugin' | 'custom'; pluginId?: string; pluginName?: string }> }>;
+      listModels?(): Promise<{ currentModelId?: string; models: Array<{ id: string; name: string; provider: string; reasoning?: boolean }> }>;
+      setModel?(input: Record<string, unknown>): Promise<{ ok: boolean; modelId?: string; name?: string; provider?: string; reason?: string }>;
       send(input: Record<string, unknown>): Promise<Record<string, unknown>>;
       stop(input: Record<string, unknown>): Promise<Record<string, unknown>>;
     };

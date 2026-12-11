@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ibase.dev/schemas/plugin.v2.3.schema.json",
-  "title": "Ibase Business Plugin Manifest (Spec v2.3)",
-  "description": "Declarative manifest schema for Ibase L1 business plugins (plugin.json, Spec v2.3 / compatible with v2.2+).",
+  "$id": "https://ibase.dev/schemas/plugin.v2.4.schema.json",
+  "title": "Ibase Business Plugin Manifest (Spec v2.4)",
+  "description": "Declarative manifest schema for Ibase L1 business plugins (plugin.json, Spec v2.4 / compatible with v2.2+).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -44,7 +44,7 @@
       "items": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 40
+        "maxLength": 48
       },
       "description": "Optional business domain tags declared by this plugin for universal MCP routing and context boosting."
     },
@@ -249,7 +249,7 @@
               "domain": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40,
+                "maxLength": 48,
                 "description": "Optional logical module or business domain grouping for universal MCP search."
               },
               "tags": {
@@ -456,7 +456,7 @@
     "contributes": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Declarative platform-level capabilities contributed by this plugin (Spec v2.3+).",
+      "description": "Declarative platform-level capabilities contributed by this plugin (Spec v2.3+ / v2.4+).",
       "properties": {
         "modelProviders": {
           "type": "array",
@@ -483,6 +483,12 @@
                 "enum": ["openai-compatible"],
                 "description": "Wire protocol supported by the inference endpoint."
               },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional human-readable description for this model provider."
+              },
               "modelsAction": {
                 "type": "string",
                 "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
@@ -499,6 +505,231 @@
                 "description": "Optional declared service action returning quota/balance/usage summary."
               }
             }
+          }
+        },
+        "mcpServers": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Declarative MCP servers contributed by this plugin (Spec v2.4+). Default exposure is 'federated' (indexed into unified CapabilitySearch, never flat-injected into Agent context). Pure-MCP plugins may omit 'service'.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "transport"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Stable MCP server identifier unique (case-insensitive) within this plugin."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "Human-readable display name for this MCP server."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional concise description for this MCP server."
+              },
+              "transport": {
+                "type": "string",
+                "enum": ["http", "stdio"],
+                "description": "MCP wire transport ('http' for remote HTTPS streamable HTTP, 'stdio' for local subprocess)."
+              },
+              "exposure": {
+                "type": "string",
+                "enum": ["federated", "passthrough"],
+                "default": "federated",
+                "description": "'federated' (default) indexes tools into unified CapabilitySearch without flat-injecting into Agent context; 'passthrough' opts into direct MCP projection."
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://",
+                "maxLength": 2048,
+                "description": "Remote HTTPS MCP endpoint URL (transport === 'http' only; no embedded credentials). For 'http', either 'url' or 'credentialsAction' MUST be declared."
+              },
+              "command": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[^;&|<>`$\\r\\n]+$",
+                "description": "Executable command for local stdio MCP server (required when transport === 'stdio', disallowed for 'http'; shell metacharacters rejected)."
+              },
+              "args": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 512,
+                  "pattern": "^[^\\r\\n\\u0000]*$"
+                },
+                "description": "Optional command arguments (transport === 'stdio' only, max 32 items, each <= 512 chars, no NUL/CRLF)."
+              },
+              "env": {
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^[^\\u0000]*$"
+                },
+                "description": "Optional static environment variables (transport === 'stdio' only, max 32 entries, no NUL)."
+              },
+              "headers": {
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,127}$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^[^\\r\\n\\u0000]*$"
+                },
+                "description": "Optional static HTTP headers (transport === 'http' only, max 32 entries, no CRLF/NUL)."
+              },
+              "credentialsAction": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Optional declared service action that resolves dynamic endpoint/headers/env credentials at runtime (requires 'service')."
+              },
+              "domains": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                },
+                "description": "Optional business domain tags for unified CapabilitySearch routing (max 32 items, each 1..48 chars)."
+              },
+              "tags": {
+                "type": "array",
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "description": "Optional lexical retrieval tags (max 16 items, each 1..40 chars)."
+              },
+              "defaultSideEffect": {
+                "type": "string",
+                "enum": ["read", "write"],
+                "default": "write",
+                "description": "Default side-effect classification for tools exposed by this MCP server (default 'write')."
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 5000,
+                "maximum": 300000,
+                "description": "Optional per-call timeout in milliseconds (5000..300000)."
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "transport": { "const": "http" } },
+                  "required": ["transport"]
+                },
+                "then": {
+                  "anyOf": [
+                    { "required": ["url"] },
+                    { "required": ["credentialsAction"] }
+                  ],
+                  "not": {
+                    "anyOf": [
+                      { "required": ["command"] },
+                      { "required": ["args"] },
+                      { "required": ["env"] }
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "transport": { "const": "stdio" } },
+                  "required": ["transport"]
+                },
+                "then": {
+                  "required": ["command"],
+                  "not": {
+                    "anyOf": [
+                      { "required": ["url"] },
+                      { "required": ["headers"] }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "Cross-harness agent role profiles declared by this plugin (requires contractVersion: 2).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "description", "promptFile"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{1,47}$",
+            "description": "Stable agent profile identifier unique (case-insensitive) within this plugin."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "description": "Human-readable role display name."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "description": "Concise description of the agent's responsibilities."
+          },
+          "promptFile": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 240,
+            "pattern": "\\.md$",
+            "description": "Relative normalized POSIX path to a Markdown prompt file inside the plugin directory (<= 32 KiB)."
+          },
+          "icon": {
+            "$ref": "#/$defs/iconName"
+          },
+          "recommendedSkills": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "description": "Optional list of recommended skill names to mount with this role."
+          },
+          "preferredHarnessId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Optional preferred execution harness ID (e.g. builtin-pi, claude-code, agy-cli)."
+          },
+          "preferredModelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Optional preferred model identifier."
           }
         }
       }

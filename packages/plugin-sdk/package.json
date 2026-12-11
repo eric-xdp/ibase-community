@@ -1,7 +1,7 @@
 {
   "name": "@ibase/plugin-sdk",
-  "version": "2.3.0",
-  "description": "Zero-dependency official contract SDK, JSON Schema, offline Node 24 test harness, and CLI for Ibase Spec v2.3 business plugins.",
+  "version": "2.4.0",
+  "description": "Zero-dependency official contract SDK, JSON Schema, offline Node 24 test harness, and CLI for Ibase Spec v2.4 (compatible with v2.2+) business plugins.",
   "license": "MIT",
   "type": "module",
   "publishConfig": {
@@ -26,12 +26,17 @@
       "types": "./types/testing.d.ts",
       "import": "./src/testing.mjs"
     },
+    "./swr": {
+      "types": "./types/swr.d.ts",
+      "import": "./src/swr.mjs"
+    },
     "./i18n": {
       "types": "./types/ibase-i18n.d.ts",
       "import": "./src/i18n.js"
     },
     "./schema/plugin.schema.json": "./schema/plugin.schema.json",
-    "./contracts/ecommerce.v1.json": "./contracts/ecommerce.v1.json"
+    "./contracts/ecommerce.v1.json": "./contracts/ecommerce.v1.json",
+    "./contracts/manifest-conformance-fixtures.json": "./contracts/manifest-conformance-fixtures.json"
   },
   "files": [
     "LICENSE",

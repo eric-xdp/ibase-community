@@ -1,0 +1,6820 @@
+{
+  "schemaVersion": 1,
+  "specVersion": "2.4",
+  "description": "Canonical cross-repo manifest conformance fixture suite shared by @ibase/plugin-sdk (Node CLI), build_official_plugins.py (Python), and ibase-client.",
+  "patchSemantics": "RFC 7396 JSON Merge Patch for manifestPatch (null deletes key; plain objects merge recursively; arrays and primitives replace). For extraFiles, string values write UTF-8 LF files and null removes a file from baseFiles.",
+  "basePackageJson": {
+    "name": "@ibase/conformance-fixture",
+    "version": "1.0.0",
+    "description": "Cross-repo manifest conformance fixture plugin",
+    "author": "Ibase",
+    "license": "MIT",
+    "private": true,
+    "type": "module",
+    "pi": {
+      "extensions": [],
+      "skills": [],
+      "prompts": []
+    }
+  },
+  "baseManifest": {
+    "id": "conformance-fixture",
+    "name": "Conformance Fixture",
+    "category": "business",
+    "distribution": "market",
+    "required": false,
+    "compatibility": {
+      "contractVersion": 2,
+      "piVersion": "1.3.0",
+      "platforms": [
+        "win32",
+        "darwin",
+        "linux"
+      ]
+    },
+    "capabilities": [
+      "Conformance baseline capability"
+    ],
+    "service": {
+      "entry": "dist/service.mjs",
+      "actions": [
+        {
+          "name": "ping",
+          "title": "Ping",
+          "sideEffect": "read",
+          "exposure": "agent"
+        }
+      ]
+    }
+  },
+  "baseFiles": {
+    "README.md": "# Conformance Fixture\n\nCross-repo manifest conformance test fixture.\n",
+    "LICENSE": "MIT License\n",
+    "dist/service.mjs": "export default { actions: { ping: async () => ({ ok: true }) } };\n"
+  },
+  "cases": [
+    {
+      "id": "valid-v22-baseline",
+      "description": "Spec v2.2 baseline business plugin with single read action",
+      "expectValid": true,
+      "manifestPatch": {}
+    },
+    {
+      "id": "valid-500-actions",
+      "description": "Accepts exactly 500 declared service actions (Spec v2.3+ limit)",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "act-001",
+              "title": "Action 1",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-002",
+              "title": "Action 2",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-003",
+              "title": "Action 3",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-004",
+              "title": "Action 4",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-005",
+              "title": "Action 5",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-006",
+              "title": "Action 6",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-007",
+              "title": "Action 7",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-008",
+              "title": "Action 8",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-009",
+              "title": "Action 9",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-010",
+              "title": "Action 10",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-011",
+              "title": "Action 11",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-012",
+              "title": "Action 12",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-013",
+              "title": "Action 13",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-014",
+              "title": "Action 14",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-015",
+              "title": "Action 15",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-016",
+              "title": "Action 16",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-017",
+              "title": "Action 17",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-018",
+              "title": "Action 18",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-019",
+              "title": "Action 19",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-020",
+              "title": "Action 20",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-021",
+              "title": "Action 21",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-022",
+              "title": "Action 22",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-023",
+              "title": "Action 23",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-024",
+              "title": "Action 24",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-025",
+              "title": "Action 25",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-026",
+              "title": "Action 26",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-027",
+              "title": "Action 27",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-028",
+              "title": "Action 28",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-029",
+              "title": "Action 29",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-030",
+              "title": "Action 30",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-031",
+              "title": "Action 31",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-032",
+              "title": "Action 32",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-033",
+              "title": "Action 33",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-034",
+              "title": "Action 34",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-035",
+              "title": "Action 35",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-036",
+              "title": "Action 36",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-037",
+              "title": "Action 37",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-038",
+              "title": "Action 38",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-039",
+              "title": "Action 39",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-040",
+              "title": "Action 40",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-041",
+              "title": "Action 41",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-042",
+              "title": "Action 42",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-043",
+              "title": "Action 43",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-044",
+              "title": "Action 44",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-045",
+              "title": "Action 45",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-046",
+              "title": "Action 46",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-047",
+              "title": "Action 47",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-048",
+              "title": "Action 48",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-049",
+              "title": "Action 49",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-050",
+              "title": "Action 50",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-051",
+              "title": "Action 51",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-052",
+              "title": "Action 52",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-053",
+              "title": "Action 53",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-054",
+              "title": "Action 54",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-055",
+              "title": "Action 55",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-056",
+              "title": "Action 56",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-057",
+              "title": "Action 57",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-058",
+              "title": "Action 58",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-059",
+              "title": "Action 59",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-060",
+              "title": "Action 60",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-061",
+              "title": "Action 61",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-062",
+              "title": "Action 62",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-063",
+              "title": "Action 63",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-064",
+              "title": "Action 64",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-065",
+              "title": "Action 65",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-066",
+              "title": "Action 66",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-067",
+              "title": "Action 67",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-068",
+              "title": "Action 68",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-069",
+              "title": "Action 69",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-070",
+              "title": "Action 70",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-071",
+              "title": "Action 71",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-072",
+              "title": "Action 72",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-073",
+              "title": "Action 73",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-074",
+              "title": "Action 74",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-075",
+              "title": "Action 75",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-076",
+              "title": "Action 76",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-077",
+              "title": "Action 77",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-078",
+              "title": "Action 78",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-079",
+              "title": "Action 79",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-080",
+              "title": "Action 80",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-081",
+              "title": "Action 81",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-082",
+              "title": "Action 82",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-083",
+              "title": "Action 83",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-084",
+              "title": "Action 84",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-085",
+              "title": "Action 85",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-086",
+              "title": "Action 86",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-087",
+              "title": "Action 87",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-088",
+              "title": "Action 88",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-089",
+              "title": "Action 89",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-090",
+              "title": "Action 90",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-091",
+              "title": "Action 91",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-092",
+              "title": "Action 92",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-093",
+              "title": "Action 93",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-094",
+              "title": "Action 94",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-095",
+              "title": "Action 95",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-096",
+              "title": "Action 96",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-097",
+              "title": "Action 97",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-098",
+              "title": "Action 98",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-099",
+              "title": "Action 99",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-100",
+              "title": "Action 100",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-101",
+              "title": "Action 101",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-102",
+              "title": "Action 102",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-103",
+              "title": "Action 103",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-104",
+              "title": "Action 104",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-105",
+              "title": "Action 105",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-106",
+              "title": "Action 106",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-107",
+              "title": "Action 107",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-108",
+              "title": "Action 108",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-109",
+              "title": "Action 109",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-110",
+              "title": "Action 110",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-111",
+              "title": "Action 111",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-112",
+              "title": "Action 112",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-113",
+              "title": "Action 113",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-114",
+              "title": "Action 114",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-115",
+              "title": "Action 115",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-116",
+              "title": "Action 116",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-117",
+              "title": "Action 117",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-118",
+              "title": "Action 118",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-119",
+              "title": "Action 119",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-120",
+              "title": "Action 120",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-121",
+              "title": "Action 121",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-122",
+              "title": "Action 122",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-123",
+              "title": "Action 123",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-124",
+              "title": "Action 124",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-125",
+              "title": "Action 125",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-126",
+              "title": "Action 126",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-127",
+              "title": "Action 127",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-128",
+              "title": "Action 128",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-129",
+              "title": "Action 129",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-130",
+              "title": "Action 130",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-131",
+              "title": "Action 131",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-132",
+              "title": "Action 132",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-133",
+              "title": "Action 133",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-134",
+              "title": "Action 134",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-135",
+              "title": "Action 135",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-136",
+              "title": "Action 136",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-137",
+              "title": "Action 137",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-138",
+              "title": "Action 138",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-139",
+              "title": "Action 139",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-140",
+              "title": "Action 140",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-141",
+              "title": "Action 141",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-142",
+              "title": "Action 142",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-143",
+              "title": "Action 143",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-144",
+              "title": "Action 144",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-145",
+              "title": "Action 145",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-146",
+              "title": "Action 146",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-147",
+              "title": "Action 147",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-148",
+              "title": "Action 148",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-149",
+              "title": "Action 149",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-150",
+              "title": "Action 150",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-151",
+              "title": "Action 151",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-152",
+              "title": "Action 152",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-153",
+              "title": "Action 153",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-154",
+              "title": "Action 154",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-155",
+              "title": "Action 155",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-156",
+              "title": "Action 156",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-157",
+              "title": "Action 157",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-158",
+              "title": "Action 158",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-159",
+              "title": "Action 159",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-160",
+              "title": "Action 160",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-161",
+              "title": "Action 161",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-162",
+              "title": "Action 162",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-163",
+              "title": "Action 163",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-164",
+              "title": "Action 164",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-165",
+              "title": "Action 165",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-166",
+              "title": "Action 166",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-167",
+              "title": "Action 167",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-168",
+              "title": "Action 168",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-169",
+              "title": "Action 169",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-170",
+              "title": "Action 170",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-171",
+              "title": "Action 171",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-172",
+              "title": "Action 172",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-173",
+              "title": "Action 173",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-174",
+              "title": "Action 174",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-175",
+              "title": "Action 175",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-176",
+              "title": "Action 176",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-177",
+              "title": "Action 177",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-178",
+              "title": "Action 178",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-179",
+              "title": "Action 179",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-180",
+              "title": "Action 180",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-181",
+              "title": "Action 181",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-182",
+              "title": "Action 182",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-183",
+              "title": "Action 183",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-184",
+              "title": "Action 184",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-185",
+              "title": "Action 185",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-186",
+              "title": "Action 186",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-187",
+              "title": "Action 187",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-188",
+              "title": "Action 188",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-189",
+              "title": "Action 189",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-190",
+              "title": "Action 190",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-191",
+              "title": "Action 191",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-192",
+              "title": "Action 192",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-193",
+              "title": "Action 193",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-194",
+              "title": "Action 194",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-195",
+              "title": "Action 195",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-196",
+              "title": "Action 196",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-197",
+              "title": "Action 197",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-198",
+              "title": "Action 198",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-199",
+              "title": "Action 199",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-200",
+              "title": "Action 200",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-201",
+              "title": "Action 201",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-202",
+              "title": "Action 202",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-203",
+              "title": "Action 203",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-204",
+              "title": "Action 204",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-205",
+              "title": "Action 205",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-206",
+              "title": "Action 206",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-207",
+              "title": "Action 207",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-208",
+              "title": "Action 208",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-209",
+              "title": "Action 209",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-210",
+              "title": "Action 210",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-211",
+              "title": "Action 211",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-212",
+              "title": "Action 212",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-213",
+              "title": "Action 213",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-214",
+              "title": "Action 214",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-215",
+              "title": "Action 215",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-216",
+              "title": "Action 216",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-217",
+              "title": "Action 217",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-218",
+              "title": "Action 218",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-219",
+              "title": "Action 219",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-220",
+              "title": "Action 220",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-221",
+              "title": "Action 221",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-222",
+              "title": "Action 222",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-223",
+              "title": "Action 223",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-224",
+              "title": "Action 224",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-225",
+              "title": "Action 225",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-226",
+              "title": "Action 226",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-227",
+              "title": "Action 227",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-228",
+              "title": "Action 228",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-229",
+              "title": "Action 229",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-230",
+              "title": "Action 230",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-231",
+              "title": "Action 231",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-232",
+              "title": "Action 232",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-233",
+              "title": "Action 233",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-234",
+              "title": "Action 234",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-235",
+              "title": "Action 235",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-236",
+              "title": "Action 236",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-237",
+              "title": "Action 237",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-238",
+              "title": "Action 238",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-239",
+              "title": "Action 239",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-240",
+              "title": "Action 240",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-241",
+              "title": "Action 241",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-242",
+              "title": "Action 242",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-243",
+              "title": "Action 243",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-244",
+              "title": "Action 244",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-245",
+              "title": "Action 245",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-246",
+              "title": "Action 246",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-247",
+              "title": "Action 247",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-248",
+              "title": "Action 248",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-249",
+              "title": "Action 249",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-250",
+              "title": "Action 250",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-251",
+              "title": "Action 251",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-252",
+              "title": "Action 252",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-253",
+              "title": "Action 253",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-254",
+              "title": "Action 254",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-255",
+              "title": "Action 255",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-256",
+              "title": "Action 256",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-257",
+              "title": "Action 257",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-258",
+              "title": "Action 258",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-259",
+              "title": "Action 259",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-260",
+              "title": "Action 260",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-261",
+              "title": "Action 261",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-262",
+              "title": "Action 262",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-263",
+              "title": "Action 263",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-264",
+              "title": "Action 264",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-265",
+              "title": "Action 265",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-266",
+              "title": "Action 266",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-267",
+              "title": "Action 267",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-268",
+              "title": "Action 268",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-269",
+              "title": "Action 269",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-270",
+              "title": "Action 270",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-271",
+              "title": "Action 271",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-272",
+              "title": "Action 272",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-273",
+              "title": "Action 273",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-274",
+              "title": "Action 274",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-275",
+              "title": "Action 275",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-276",
+              "title": "Action 276",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-277",
+              "title": "Action 277",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-278",
+              "title": "Action 278",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-279",
+              "title": "Action 279",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-280",
+              "title": "Action 280",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-281",
+              "title": "Action 281",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-282",
+              "title": "Action 282",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-283",
+              "title": "Action 283",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-284",
+              "title": "Action 284",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-285",
+              "title": "Action 285",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-286",
+              "title": "Action 286",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-287",
+              "title": "Action 287",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-288",
+              "title": "Action 288",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-289",
+              "title": "Action 289",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-290",
+              "title": "Action 290",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-291",
+              "title": "Action 291",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-292",
+              "title": "Action 292",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-293",
+              "title": "Action 293",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-294",
+              "title": "Action 294",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-295",
+              "title": "Action 295",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-296",
+              "title": "Action 296",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-297",
+              "title": "Action 297",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-298",
+              "title": "Action 298",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-299",
+              "title": "Action 299",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-300",
+              "title": "Action 300",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-301",
+              "title": "Action 301",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-302",
+              "title": "Action 302",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-303",
+              "title": "Action 303",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-304",
+              "title": "Action 304",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-305",
+              "title": "Action 305",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-306",
+              "title": "Action 306",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-307",
+              "title": "Action 307",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-308",
+              "title": "Action 308",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-309",
+              "title": "Action 309",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-310",
+              "title": "Action 310",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-311",
+              "title": "Action 311",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-312",
+              "title": "Action 312",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-313",
+              "title": "Action 313",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-314",
+              "title": "Action 314",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-315",
+              "title": "Action 315",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-316",
+              "title": "Action 316",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-317",
+              "title": "Action 317",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-318",
+              "title": "Action 318",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-319",
+              "title": "Action 319",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-320",
+              "title": "Action 320",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-321",
+              "title": "Action 321",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-322",
+              "title": "Action 322",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-323",
+              "title": "Action 323",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-324",
+              "title": "Action 324",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-325",
+              "title": "Action 325",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-326",
+              "title": "Action 326",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-327",
+              "title": "Action 327",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-328",
+              "title": "Action 328",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-329",
+              "title": "Action 329",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-330",
+              "title": "Action 330",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-331",
+              "title": "Action 331",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-332",
+              "title": "Action 332",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-333",
+              "title": "Action 333",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-334",
+              "title": "Action 334",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-335",
+              "title": "Action 335",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-336",
+              "title": "Action 336",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-337",
+              "title": "Action 337",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-338",
+              "title": "Action 338",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-339",
+              "title": "Action 339",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-340",
+              "title": "Action 340",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-341",
+              "title": "Action 341",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-342",
+              "title": "Action 342",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-343",
+              "title": "Action 343",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-344",
+              "title": "Action 344",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-345",
+              "title": "Action 345",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-346",
+              "title": "Action 346",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-347",
+              "title": "Action 347",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-348",
+              "title": "Action 348",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-349",
+              "title": "Action 349",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-350",
+              "title": "Action 350",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-351",
+              "title": "Action 351",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-352",
+              "title": "Action 352",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-353",
+              "title": "Action 353",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-354",
+              "title": "Action 354",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-355",
+              "title": "Action 355",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-356",
+              "title": "Action 356",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-357",
+              "title": "Action 357",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-358",
+              "title": "Action 358",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-359",
+              "title": "Action 359",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-360",
+              "title": "Action 360",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-361",
+              "title": "Action 361",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-362",
+              "title": "Action 362",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-363",
+              "title": "Action 363",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-364",
+              "title": "Action 364",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-365",
+              "title": "Action 365",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-366",
+              "title": "Action 366",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-367",
+              "title": "Action 367",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-368",
+              "title": "Action 368",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-369",
+              "title": "Action 369",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-370",
+              "title": "Action 370",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-371",
+              "title": "Action 371",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-372",
+              "title": "Action 372",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-373",
+              "title": "Action 373",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-374",
+              "title": "Action 374",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-375",
+              "title": "Action 375",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-376",
+              "title": "Action 376",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-377",
+              "title": "Action 377",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-378",
+              "title": "Action 378",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-379",
+              "title": "Action 379",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-380",
+              "title": "Action 380",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-381",
+              "title": "Action 381",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-382",
+              "title": "Action 382",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-383",
+              "title": "Action 383",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-384",
+              "title": "Action 384",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-385",
+              "title": "Action 385",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-386",
+              "title": "Action 386",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-387",
+              "title": "Action 387",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-388",
+              "title": "Action 388",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-389",
+              "title": "Action 389",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-390",
+              "title": "Action 390",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-391",
+              "title": "Action 391",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-392",
+              "title": "Action 392",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-393",
+              "title": "Action 393",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-394",
+              "title": "Action 394",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-395",
+              "title": "Action 395",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-396",
+              "title": "Action 396",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-397",
+              "title": "Action 397",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-398",
+              "title": "Action 398",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-399",
+              "title": "Action 399",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-400",
+              "title": "Action 400",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-401",
+              "title": "Action 401",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-402",
+              "title": "Action 402",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-403",
+              "title": "Action 403",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-404",
+              "title": "Action 404",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-405",
+              "title": "Action 405",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-406",
+              "title": "Action 406",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-407",
+              "title": "Action 407",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-408",
+              "title": "Action 408",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-409",
+              "title": "Action 409",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-410",
+              "title": "Action 410",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-411",
+              "title": "Action 411",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-412",
+              "title": "Action 412",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-413",
+              "title": "Action 413",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-414",
+              "title": "Action 414",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-415",
+              "title": "Action 415",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-416",
+              "title": "Action 416",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-417",
+              "title": "Action 417",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-418",
+              "title": "Action 418",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-419",
+              "title": "Action 419",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-420",
+              "title": "Action 420",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-421",
+              "title": "Action 421",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-422",
+              "title": "Action 422",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-423",
+              "title": "Action 423",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-424",
+              "title": "Action 424",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-425",
+              "title": "Action 425",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-426",
+              "title": "Action 426",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-427",
+              "title": "Action 427",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-428",
+              "title": "Action 428",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-429",
+              "title": "Action 429",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-430",
+              "title": "Action 430",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-431",
+              "title": "Action 431",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-432",
+              "title": "Action 432",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-433",
+              "title": "Action 433",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-434",
+              "title": "Action 434",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-435",
+              "title": "Action 435",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-436",
+              "title": "Action 436",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-437",
+              "title": "Action 437",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-438",
+              "title": "Action 438",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-439",
+              "title": "Action 439",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-440",
+              "title": "Action 440",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-441",
+              "title": "Action 441",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-442",
+              "title": "Action 442",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-443",
+              "title": "Action 443",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-444",
+              "title": "Action 444",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-445",
+              "title": "Action 445",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-446",
+              "title": "Action 446",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-447",
+              "title": "Action 447",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-448",
+              "title": "Action 448",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-449",
+              "title": "Action 449",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-450",
+              "title": "Action 450",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-451",
+              "title": "Action 451",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-452",
+              "title": "Action 452",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-453",
+              "title": "Action 453",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-454",
+              "title": "Action 454",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-455",
+              "title": "Action 455",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-456",
+              "title": "Action 456",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-457",
+              "title": "Action 457",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-458",
+              "title": "Action 458",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-459",
+              "title": "Action 459",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-460",
+              "title": "Action 460",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-461",
+              "title": "Action 461",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-462",
+              "title": "Action 462",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-463",
+              "title": "Action 463",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-464",
+              "title": "Action 464",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-465",
+              "title": "Action 465",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-466",
+              "title": "Action 466",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-467",
+              "title": "Action 467",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-468",
+              "title": "Action 468",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-469",
+              "title": "Action 469",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-470",
+              "title": "Action 470",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-471",
+              "title": "Action 471",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-472",
+              "title": "Action 472",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-473",
+              "title": "Action 473",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-474",
+              "title": "Action 474",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-475",
+              "title": "Action 475",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-476",
+              "title": "Action 476",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-477",
+              "title": "Action 477",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-478",
+              "title": "Action 478",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-479",
+              "title": "Action 479",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-480",
+              "title": "Action 480",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-481",
+              "title": "Action 481",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-482",
+              "title": "Action 482",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-483",
+              "title": "Action 483",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-484",
+              "title": "Action 484",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-485",
+              "title": "Action 485",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-486",
+              "title": "Action 486",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-487",
+              "title": "Action 487",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-488",
+              "title": "Action 488",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-489",
+              "title": "Action 489",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-490",
+              "title": "Action 490",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-491",
+              "title": "Action 491",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-492",
+              "title": "Action 492",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-493",
+              "title": "Action 493",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-494",
+              "title": "Action 494",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-495",
+              "title": "Action 495",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-496",
+              "title": "Action 496",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-497",
+              "title": "Action 497",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-498",
+              "title": "Action 498",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-499",
+              "title": "Action 499",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-500",
+              "title": "Action 500",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-discovery-metadata-48char-domain",
+      "description": "Accepts plugin summary, 48-char domains, action domain (48 chars) and tags",
+      "expectValid": true,
+      "manifestPatch": {
+        "summary": "Unified discovery metadata conformance fixture for CapabilitySearch routing",
+        "domains": [
+          "ecommerce",
+          "erp",
+          "dddddddddddddddddddddddddddddddddddddddddddddddd"
+        ],
+        "service": {
+          "actions": [
+            {
+              "name": "orders.search",
+              "title": "Search Orders",
+              "sideEffect": "read",
+              "exposure": "agent",
+              "domain": "dddddddddddddddddddddddddddddddddddddddddddddddd",
+              "tags": [
+                "orders",
+                "erp",
+                "fulfillment"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-agents-profile",
+      "description": "Accepts agents[] declaration referencing an existing relative .md promptFile",
+      "expectValid": true,
+      "manifestPatch": {
+        "agents": [
+          {
+            "id": "ops-analyst",
+            "name": "Operations Analyst",
+            "description": "Analyzes orders, inventory health, and campaign ROI metrics.",
+            "promptFile": "prompts/ops-analyst.md",
+            "icon": "chart-line",
+            "recommendedSkills": [
+              "erp-audit"
+            ],
+            "preferredHarnessId": "builtin-pi",
+            "preferredModelId": "gpt-5"
+          }
+        ]
+      },
+      "extraFiles": {
+        "prompts/ops-analyst.md": "# Operations Analyst\n\nInspect operational KPIs and report anomalies.\n"
+      }
+    },
+    {
+      "id": "valid-contributes-model-providers",
+      "description": "Accepts contributes.modelProviders[] with optional description and declared actions",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "models.list",
+              "title": "List Models",
+              "sideEffect": "read",
+              "exposure": "ui-only"
+            },
+            {
+              "name": "models.creds",
+              "title": "Issue Credentials",
+              "sideEffect": "read",
+              "exposure": "ui-only"
+            },
+            {
+              "name": "models.usage",
+              "title": "Get Usage",
+              "sideEffect": "read",
+              "exposure": "ui-only"
+            }
+          ]
+        },
+        "contributes": {
+          "modelProviders": [
+            {
+              "id": "hosted-openai",
+              "name": "Hosted OpenAI Gateway",
+              "protocol": "openai-compatible",
+              "description": "Enterprise OpenAI-compatible inference provider",
+              "modelsAction": "models.list",
+              "credentialsAction": "models.creds",
+              "usageAction": "models.usage"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-mcp-federated-http-static",
+      "description": "Accepts contributes.mcpServers[] federated HTTP server with static HTTPS url, headers, domains, tags, defaultSideEffect and timeoutMs",
+      "expectValid": true,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "erp-mcp",
+              "name": "ERP Knowledge MCP",
+              "description": "Read-only federated MCP endpoint for ERP inventory and order lookup",
+              "transport": "http",
+              "exposure": "federated",
+              "url": "https://mcp.example.com/v1/erp",
+              "headers": {
+                "Accept": "application/json, text/event-stream",
+                "X-Client-Name": "ibase-conformance"
+              },
+              "domains": [
+                "erp",
+                "ecommerce"
+              ],
+              "tags": [
+                "inventory",
+                "orders"
+              ],
+              "defaultSideEffect": "read",
+              "timeoutMs": 30000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-mcp-http-dynamic-credentials",
+      "description": "Accepts contributes.mcpServers[] HTTP server without static url when credentialsAction is declared",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "mcp.credentials",
+              "title": "Resolve MCP Credentials",
+              "sideEffect": "read",
+              "exposure": "ui-only"
+            }
+          ]
+        },
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "dynamic-mcp",
+              "name": "Dynamic Authenticated MCP",
+              "transport": "http",
+              "credentialsAction": "mcp.credentials",
+              "domains": [
+                "knowledge"
+              ],
+              "tags": [
+                "docs"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-pure-mcp-zero-action-business",
+      "description": "Accepts pure-MCP zero-action plugin (no service) with category business",
+      "expectValid": true,
+      "manifestPatch": {
+        "category": "business",
+        "service": null,
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "pure-biz-mcp",
+              "name": "Pure Business MCP",
+              "transport": "http",
+              "url": "https://mcp.example.com/pure-business"
+            }
+          ]
+        }
+      },
+      "extraFiles": {
+        "dist/service.mjs": null
+      }
+    },
+    {
+      "id": "valid-pure-mcp-zero-action-mcp-category",
+      "description": "Accepts pure-MCP zero-action plugin (no service) with category mcp",
+      "expectValid": true,
+      "manifestPatch": {
+        "category": "mcp",
+        "service": null,
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "pure-mcp-cat",
+              "name": "Pure MCP Category Server",
+              "transport": "http",
+              "url": "https://mcp.example.com/pure-mcp",
+              "defaultSideEffect": "read"
+            }
+          ]
+        }
+      },
+      "extraFiles": {
+        "dist/service.mjs": null
+      }
+    },
+    {
+      "id": "valid-mcp-stdio-args-env",
+      "description": "Accepts contributes.mcpServers[] stdio server with command, args, and env",
+      "expectValid": true,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "local-stdio-mcp",
+              "name": "Local Stdio MCP",
+              "description": "Local subprocess MCP server",
+              "transport": "stdio",
+              "command": "node",
+              "args": [
+                "--no-warnings",
+                "server.mjs",
+                "--mode=readonly"
+              ],
+              "env": {
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "info"
+              },
+              "domains": [
+                "dev"
+              ],
+              "tags": [
+                "local",
+                "stdio"
+              ],
+              "defaultSideEffect": "write",
+              "timeoutMs": 60000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valid-mcp-passthrough-mode",
+      "description": "Accepts contributes.mcpServers[] with explicit exposure passthrough",
+      "expectValid": true,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "passthrough-mcp",
+              "name": "Passthrough MCP",
+              "transport": "http",
+              "exposure": "passthrough",
+              "url": "https://mcp.example.com/passthrough"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invalid-501-actions",
+      "description": "Rejects 501 declared service actions (> 500 maximum)",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "act-001",
+              "title": "Action 1",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-002",
+              "title": "Action 2",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-003",
+              "title": "Action 3",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-004",
+              "title": "Action 4",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-005",
+              "title": "Action 5",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-006",
+              "title": "Action 6",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-007",
+              "title": "Action 7",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-008",
+              "title": "Action 8",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-009",
+              "title": "Action 9",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-010",
+              "title": "Action 10",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-011",
+              "title": "Action 11",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-012",
+              "title": "Action 12",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-013",
+              "title": "Action 13",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-014",
+              "title": "Action 14",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-015",
+              "title": "Action 15",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-016",
+              "title": "Action 16",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-017",
+              "title": "Action 17",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-018",
+              "title": "Action 18",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-019",
+              "title": "Action 19",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-020",
+              "title": "Action 20",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-021",
+              "title": "Action 21",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-022",
+              "title": "Action 22",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-023",
+              "title": "Action 23",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-024",
+              "title": "Action 24",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-025",
+              "title": "Action 25",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-026",
+              "title": "Action 26",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-027",
+              "title": "Action 27",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-028",
+              "title": "Action 28",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-029",
+              "title": "Action 29",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-030",
+              "title": "Action 30",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-031",
+              "title": "Action 31",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-032",
+              "title": "Action 32",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-033",
+              "title": "Action 33",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-034",
+              "title": "Action 34",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-035",
+              "title": "Action 35",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-036",
+              "title": "Action 36",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-037",
+              "title": "Action 37",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-038",
+              "title": "Action 38",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-039",
+              "title": "Action 39",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-040",
+              "title": "Action 40",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-041",
+              "title": "Action 41",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-042",
+              "title": "Action 42",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-043",
+              "title": "Action 43",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-044",
+              "title": "Action 44",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-045",
+              "title": "Action 45",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-046",
+              "title": "Action 46",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-047",
+              "title": "Action 47",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-048",
+              "title": "Action 48",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-049",
+              "title": "Action 49",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-050",
+              "title": "Action 50",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-051",
+              "title": "Action 51",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-052",
+              "title": "Action 52",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-053",
+              "title": "Action 53",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-054",
+              "title": "Action 54",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-055",
+              "title": "Action 55",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-056",
+              "title": "Action 56",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-057",
+              "title": "Action 57",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-058",
+              "title": "Action 58",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-059",
+              "title": "Action 59",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-060",
+              "title": "Action 60",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-061",
+              "title": "Action 61",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-062",
+              "title": "Action 62",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-063",
+              "title": "Action 63",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-064",
+              "title": "Action 64",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-065",
+              "title": "Action 65",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-066",
+              "title": "Action 66",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-067",
+              "title": "Action 67",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-068",
+              "title": "Action 68",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-069",
+              "title": "Action 69",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-070",
+              "title": "Action 70",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-071",
+              "title": "Action 71",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-072",
+              "title": "Action 72",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-073",
+              "title": "Action 73",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-074",
+              "title": "Action 74",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-075",
+              "title": "Action 75",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-076",
+              "title": "Action 76",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-077",
+              "title": "Action 77",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-078",
+              "title": "Action 78",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-079",
+              "title": "Action 79",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-080",
+              "title": "Action 80",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-081",
+              "title": "Action 81",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-082",
+              "title": "Action 82",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-083",
+              "title": "Action 83",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-084",
+              "title": "Action 84",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-085",
+              "title": "Action 85",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-086",
+              "title": "Action 86",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-087",
+              "title": "Action 87",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-088",
+              "title": "Action 88",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-089",
+              "title": "Action 89",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-090",
+              "title": "Action 90",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-091",
+              "title": "Action 91",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-092",
+              "title": "Action 92",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-093",
+              "title": "Action 93",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-094",
+              "title": "Action 94",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-095",
+              "title": "Action 95",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-096",
+              "title": "Action 96",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-097",
+              "title": "Action 97",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-098",
+              "title": "Action 98",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-099",
+              "title": "Action 99",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-100",
+              "title": "Action 100",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-101",
+              "title": "Action 101",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-102",
+              "title": "Action 102",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-103",
+              "title": "Action 103",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-104",
+              "title": "Action 104",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-105",
+              "title": "Action 105",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-106",
+              "title": "Action 106",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-107",
+              "title": "Action 107",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-108",
+              "title": "Action 108",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-109",
+              "title": "Action 109",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-110",
+              "title": "Action 110",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-111",
+              "title": "Action 111",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-112",
+              "title": "Action 112",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-113",
+              "title": "Action 113",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-114",
+              "title": "Action 114",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-115",
+              "title": "Action 115",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-116",
+              "title": "Action 116",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-117",
+              "title": "Action 117",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-118",
+              "title": "Action 118",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-119",
+              "title": "Action 119",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-120",
+              "title": "Action 120",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-121",
+              "title": "Action 121",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-122",
+              "title": "Action 122",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-123",
+              "title": "Action 123",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-124",
+              "title": "Action 124",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-125",
+              "title": "Action 125",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-126",
+              "title": "Action 126",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-127",
+              "title": "Action 127",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-128",
+              "title": "Action 128",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-129",
+              "title": "Action 129",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-130",
+              "title": "Action 130",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-131",
+              "title": "Action 131",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-132",
+              "title": "Action 132",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-133",
+              "title": "Action 133",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-134",
+              "title": "Action 134",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-135",
+              "title": "Action 135",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-136",
+              "title": "Action 136",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-137",
+              "title": "Action 137",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-138",
+              "title": "Action 138",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-139",
+              "title": "Action 139",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-140",
+              "title": "Action 140",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-141",
+              "title": "Action 141",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-142",
+              "title": "Action 142",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-143",
+              "title": "Action 143",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-144",
+              "title": "Action 144",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-145",
+              "title": "Action 145",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-146",
+              "title": "Action 146",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-147",
+              "title": "Action 147",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-148",
+              "title": "Action 148",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-149",
+              "title": "Action 149",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-150",
+              "title": "Action 150",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-151",
+              "title": "Action 151",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-152",
+              "title": "Action 152",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-153",
+              "title": "Action 153",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-154",
+              "title": "Action 154",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-155",
+              "title": "Action 155",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-156",
+              "title": "Action 156",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-157",
+              "title": "Action 157",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-158",
+              "title": "Action 158",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-159",
+              "title": "Action 159",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-160",
+              "title": "Action 160",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-161",
+              "title": "Action 161",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-162",
+              "title": "Action 162",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-163",
+              "title": "Action 163",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-164",
+              "title": "Action 164",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-165",
+              "title": "Action 165",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-166",
+              "title": "Action 166",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-167",
+              "title": "Action 167",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-168",
+              "title": "Action 168",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-169",
+              "title": "Action 169",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-170",
+              "title": "Action 170",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-171",
+              "title": "Action 171",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-172",
+              "title": "Action 172",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-173",
+              "title": "Action 173",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-174",
+              "title": "Action 174",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-175",
+              "title": "Action 175",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-176",
+              "title": "Action 176",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-177",
+              "title": "Action 177",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-178",
+              "title": "Action 178",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-179",
+              "title": "Action 179",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-180",
+              "title": "Action 180",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-181",
+              "title": "Action 181",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-182",
+              "title": "Action 182",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-183",
+              "title": "Action 183",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-184",
+              "title": "Action 184",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-185",
+              "title": "Action 185",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-186",
+              "title": "Action 186",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-187",
+              "title": "Action 187",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-188",
+              "title": "Action 188",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-189",
+              "title": "Action 189",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-190",
+              "title": "Action 190",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-191",
+              "title": "Action 191",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-192",
+              "title": "Action 192",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-193",
+              "title": "Action 193",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-194",
+              "title": "Action 194",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-195",
+              "title": "Action 195",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-196",
+              "title": "Action 196",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-197",
+              "title": "Action 197",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-198",
+              "title": "Action 198",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-199",
+              "title": "Action 199",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-200",
+              "title": "Action 200",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-201",
+              "title": "Action 201",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-202",
+              "title": "Action 202",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-203",
+              "title": "Action 203",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-204",
+              "title": "Action 204",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-205",
+              "title": "Action 205",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-206",
+              "title": "Action 206",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-207",
+              "title": "Action 207",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-208",
+              "title": "Action 208",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-209",
+              "title": "Action 209",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-210",
+              "title": "Action 210",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-211",
+              "title": "Action 211",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-212",
+              "title": "Action 212",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-213",
+              "title": "Action 213",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-214",
+              "title": "Action 214",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-215",
+              "title": "Action 215",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-216",
+              "title": "Action 216",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-217",
+              "title": "Action 217",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-218",
+              "title": "Action 218",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-219",
+              "title": "Action 219",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-220",
+              "title": "Action 220",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-221",
+              "title": "Action 221",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-222",
+              "title": "Action 222",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-223",
+              "title": "Action 223",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-224",
+              "title": "Action 224",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-225",
+              "title": "Action 225",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-226",
+              "title": "Action 226",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-227",
+              "title": "Action 227",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-228",
+              "title": "Action 228",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-229",
+              "title": "Action 229",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-230",
+              "title": "Action 230",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-231",
+              "title": "Action 231",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-232",
+              "title": "Action 232",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-233",
+              "title": "Action 233",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-234",
+              "title": "Action 234",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-235",
+              "title": "Action 235",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-236",
+              "title": "Action 236",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-237",
+              "title": "Action 237",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-238",
+              "title": "Action 238",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-239",
+              "title": "Action 239",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-240",
+              "title": "Action 240",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-241",
+              "title": "Action 241",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-242",
+              "title": "Action 242",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-243",
+              "title": "Action 243",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-244",
+              "title": "Action 244",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-245",
+              "title": "Action 245",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-246",
+              "title": "Action 246",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-247",
+              "title": "Action 247",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-248",
+              "title": "Action 248",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-249",
+              "title": "Action 249",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-250",
+              "title": "Action 250",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-251",
+              "title": "Action 251",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-252",
+              "title": "Action 252",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-253",
+              "title": "Action 253",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-254",
+              "title": "Action 254",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-255",
+              "title": "Action 255",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-256",
+              "title": "Action 256",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-257",
+              "title": "Action 257",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-258",
+              "title": "Action 258",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-259",
+              "title": "Action 259",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-260",
+              "title": "Action 260",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-261",
+              "title": "Action 261",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-262",
+              "title": "Action 262",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-263",
+              "title": "Action 263",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-264",
+              "title": "Action 264",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-265",
+              "title": "Action 265",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-266",
+              "title": "Action 266",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-267",
+              "title": "Action 267",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-268",
+              "title": "Action 268",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-269",
+              "title": "Action 269",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-270",
+              "title": "Action 270",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-271",
+              "title": "Action 271",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-272",
+              "title": "Action 272",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-273",
+              "title": "Action 273",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-274",
+              "title": "Action 274",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-275",
+              "title": "Action 275",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-276",
+              "title": "Action 276",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-277",
+              "title": "Action 277",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-278",
+              "title": "Action 278",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-279",
+              "title": "Action 279",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-280",
+              "title": "Action 280",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-281",
+              "title": "Action 281",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-282",
+              "title": "Action 282",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-283",
+              "title": "Action 283",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-284",
+              "title": "Action 284",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-285",
+              "title": "Action 285",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-286",
+              "title": "Action 286",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-287",
+              "title": "Action 287",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-288",
+              "title": "Action 288",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-289",
+              "title": "Action 289",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-290",
+              "title": "Action 290",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-291",
+              "title": "Action 291",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-292",
+              "title": "Action 292",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-293",
+              "title": "Action 293",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-294",
+              "title": "Action 294",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-295",
+              "title": "Action 295",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-296",
+              "title": "Action 296",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-297",
+              "title": "Action 297",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-298",
+              "title": "Action 298",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-299",
+              "title": "Action 299",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-300",
+              "title": "Action 300",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-301",
+              "title": "Action 301",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-302",
+              "title": "Action 302",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-303",
+              "title": "Action 303",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-304",
+              "title": "Action 304",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-305",
+              "title": "Action 305",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-306",
+              "title": "Action 306",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-307",
+              "title": "Action 307",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-308",
+              "title": "Action 308",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-309",
+              "title": "Action 309",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-310",
+              "title": "Action 310",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-311",
+              "title": "Action 311",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-312",
+              "title": "Action 312",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-313",
+              "title": "Action 313",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-314",
+              "title": "Action 314",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-315",
+              "title": "Action 315",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-316",
+              "title": "Action 316",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-317",
+              "title": "Action 317",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-318",
+              "title": "Action 318",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-319",
+              "title": "Action 319",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-320",
+              "title": "Action 320",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-321",
+              "title": "Action 321",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-322",
+              "title": "Action 322",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-323",
+              "title": "Action 323",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-324",
+              "title": "Action 324",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-325",
+              "title": "Action 325",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-326",
+              "title": "Action 326",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-327",
+              "title": "Action 327",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-328",
+              "title": "Action 328",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-329",
+              "title": "Action 329",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-330",
+              "title": "Action 330",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-331",
+              "title": "Action 331",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-332",
+              "title": "Action 332",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-333",
+              "title": "Action 333",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-334",
+              "title": "Action 334",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-335",
+              "title": "Action 335",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-336",
+              "title": "Action 336",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-337",
+              "title": "Action 337",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-338",
+              "title": "Action 338",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-339",
+              "title": "Action 339",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-340",
+              "title": "Action 340",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-341",
+              "title": "Action 341",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-342",
+              "title": "Action 342",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-343",
+              "title": "Action 343",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-344",
+              "title": "Action 344",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-345",
+              "title": "Action 345",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-346",
+              "title": "Action 346",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-347",
+              "title": "Action 347",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-348",
+              "title": "Action 348",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-349",
+              "title": "Action 349",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-350",
+              "title": "Action 350",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-351",
+              "title": "Action 351",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-352",
+              "title": "Action 352",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-353",
+              "title": "Action 353",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-354",
+              "title": "Action 354",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-355",
+              "title": "Action 355",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-356",
+              "title": "Action 356",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-357",
+              "title": "Action 357",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-358",
+              "title": "Action 358",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-359",
+              "title": "Action 359",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-360",
+              "title": "Action 360",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-361",
+              "title": "Action 361",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-362",
+              "title": "Action 362",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-363",
+              "title": "Action 363",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-364",
+              "title": "Action 364",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-365",
+              "title": "Action 365",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-366",
+              "title": "Action 366",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-367",
+              "title": "Action 367",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-368",
+              "title": "Action 368",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-369",
+              "title": "Action 369",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-370",
+              "title": "Action 370",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-371",
+              "title": "Action 371",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-372",
+              "title": "Action 372",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-373",
+              "title": "Action 373",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-374",
+              "title": "Action 374",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-375",
+              "title": "Action 375",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-376",
+              "title": "Action 376",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-377",
+              "title": "Action 377",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-378",
+              "title": "Action 378",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-379",
+              "title": "Action 379",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-380",
+              "title": "Action 380",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-381",
+              "title": "Action 381",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-382",
+              "title": "Action 382",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-383",
+              "title": "Action 383",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-384",
+              "title": "Action 384",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-385",
+              "title": "Action 385",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-386",
+              "title": "Action 386",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-387",
+              "title": "Action 387",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-388",
+              "title": "Action 388",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-389",
+              "title": "Action 389",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-390",
+              "title": "Action 390",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-391",
+              "title": "Action 391",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-392",
+              "title": "Action 392",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-393",
+              "title": "Action 393",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-394",
+              "title": "Action 394",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-395",
+              "title": "Action 395",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-396",
+              "title": "Action 396",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-397",
+              "title": "Action 397",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-398",
+              "title": "Action 398",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-399",
+              "title": "Action 399",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-400",
+              "title": "Action 400",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-401",
+              "title": "Action 401",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-402",
+              "title": "Action 402",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-403",
+              "title": "Action 403",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-404",
+              "title": "Action 404",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-405",
+              "title": "Action 405",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-406",
+              "title": "Action 406",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-407",
+              "title": "Action 407",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-408",
+              "title": "Action 408",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-409",
+              "title": "Action 409",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-410",
+              "title": "Action 410",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-411",
+              "title": "Action 411",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-412",
+              "title": "Action 412",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-413",
+              "title": "Action 413",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-414",
+              "title": "Action 414",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-415",
+              "title": "Action 415",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-416",
+              "title": "Action 416",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-417",
+              "title": "Action 417",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-418",
+              "title": "Action 418",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-419",
+              "title": "Action 419",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-420",
+              "title": "Action 420",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-421",
+              "title": "Action 421",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-422",
+              "title": "Action 422",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-423",
+              "title": "Action 423",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-424",
+              "title": "Action 424",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-425",
+              "title": "Action 425",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-426",
+              "title": "Action 426",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-427",
+              "title": "Action 427",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-428",
+              "title": "Action 428",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-429",
+              "title": "Action 429",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-430",
+              "title": "Action 430",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-431",
+              "title": "Action 431",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-432",
+              "title": "Action 432",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-433",
+              "title": "Action 433",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-434",
+              "title": "Action 434",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-435",
+              "title": "Action 435",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-436",
+              "title": "Action 436",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-437",
+              "title": "Action 437",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-438",
+              "title": "Action 438",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-439",
+              "title": "Action 439",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-440",
+              "title": "Action 440",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-441",
+              "title": "Action 441",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-442",
+              "title": "Action 442",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-443",
+              "title": "Action 443",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-444",
+              "title": "Action 444",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-445",
+              "title": "Action 445",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-446",
+              "title": "Action 446",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-447",
+              "title": "Action 447",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-448",
+              "title": "Action 448",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-449",
+              "title": "Action 449",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-450",
+              "title": "Action 450",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-451",
+              "title": "Action 451",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-452",
+              "title": "Action 452",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-453",
+              "title": "Action 453",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-454",
+              "title": "Action 454",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-455",
+              "title": "Action 455",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-456",
+              "title": "Action 456",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-457",
+              "title": "Action 457",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-458",
+              "title": "Action 458",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-459",
+              "title": "Action 459",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-460",
+              "title": "Action 460",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-461",
+              "title": "Action 461",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-462",
+              "title": "Action 462",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-463",
+              "title": "Action 463",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-464",
+              "title": "Action 464",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-465",
+              "title": "Action 465",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-466",
+              "title": "Action 466",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-467",
+              "title": "Action 467",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-468",
+              "title": "Action 468",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-469",
+              "title": "Action 469",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-470",
+              "title": "Action 470",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-471",
+              "title": "Action 471",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-472",
+              "title": "Action 472",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-473",
+              "title": "Action 473",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-474",
+              "title": "Action 474",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-475",
+              "title": "Action 475",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-476",
+              "title": "Action 476",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-477",
+              "title": "Action 477",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-478",
+              "title": "Action 478",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-479",
+              "title": "Action 479",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-480",
+              "title": "Action 480",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-481",
+              "title": "Action 481",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-482",
+              "title": "Action 482",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-483",
+              "title": "Action 483",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-484",
+              "title": "Action 484",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-485",
+              "title": "Action 485",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-486",
+              "title": "Action 486",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-487",
+              "title": "Action 487",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-488",
+              "title": "Action 488",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-489",
+              "title": "Action 489",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-490",
+              "title": "Action 490",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-491",
+              "title": "Action 491",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-492",
+              "title": "Action 492",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-493",
+              "title": "Action 493",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-494",
+              "title": "Action 494",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-495",
+              "title": "Action 495",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-496",
+              "title": "Action 496",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-497",
+              "title": "Action 497",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-498",
+              "title": "Action 498",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-499",
+              "title": "Action 499",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-500",
+              "title": "Action 500",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "act-501",
+              "title": "Action 501",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        }
+      },
+      "errorHint": "500|actions"
+    },
+    {
+      "id": "invalid-domain-49-chars",
+      "description": "Rejects 49-char domain entry in plugin domains[] (> 48 maximum)",
+      "expectValid": false,
+      "manifestPatch": {
+        "domains": [
+          "ddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      },
+      "errorHint": "domain"
+    },
+    {
+      "id": "invalid-deprecated-platform-access",
+      "description": "Rejects removed service.platformAccess field (Spec v2.3 hard removal)",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "platformAccess": "identity"
+        }
+      },
+      "errorHint": "platformAccess|service"
+    },
+    {
+      "id": "invalid-agents-exceed-max-8",
+      "description": "Rejects more than 8 entries in agents[]",
+      "expectValid": false,
+      "manifestPatch": {
+        "agents": [
+          {
+            "id": "agent-1",
+            "name": "Agent 1",
+            "description": "Role description 1",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-2",
+            "name": "Agent 2",
+            "description": "Role description 2",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-3",
+            "name": "Agent 3",
+            "description": "Role description 3",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-4",
+            "name": "Agent 4",
+            "description": "Role description 4",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-5",
+            "name": "Agent 5",
+            "description": "Role description 5",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-6",
+            "name": "Agent 6",
+            "description": "Role description 6",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-7",
+            "name": "Agent 7",
+            "description": "Role description 7",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-8",
+            "name": "Agent 8",
+            "description": "Role description 8",
+            "promptFile": "prompts/role.md"
+          },
+          {
+            "id": "agent-9",
+            "name": "Agent 9",
+            "description": "Role description 9",
+            "promptFile": "prompts/role.md"
+          }
+        ]
+      },
+      "extraFiles": {
+        "prompts/role.md": "# Role\n\nPrompt body.\n"
+      },
+      "errorHint": "agents"
+    },
+    {
+      "id": "invalid-agents-traversal-prompt-file",
+      "description": "Rejects path traversal in agents[].promptFile",
+      "expectValid": false,
+      "manifestPatch": {
+        "agents": [
+          {
+            "id": "escape-agent",
+            "name": "Escape Agent",
+            "description": "Attempts path traversal",
+            "promptFile": "../outside.md"
+          }
+        ]
+      },
+      "errorHint": "promptFile|Unsafe path"
+    },
+    {
+      "id": "invalid-model-provider-undeclared-action",
+      "description": "Rejects contributes.modelProviders[] referencing an undeclared service action",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "modelProviders": [
+            {
+              "id": "bad-provider",
+              "name": "Bad Provider",
+              "protocol": "openai-compatible",
+              "modelsAction": "missing.models",
+              "credentialsAction": "ping"
+            }
+          ]
+        }
+      },
+      "errorHint": "modelsAction"
+    },
+    {
+      "id": "invalid-mcp-servers-exceed-max-8",
+      "description": "Rejects more than 8 entries in contributes.mcpServers[]",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "srv-1",
+              "name": "MCP Server 1",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/1"
+            },
+            {
+              "id": "srv-2",
+              "name": "MCP Server 2",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/2"
+            },
+            {
+              "id": "srv-3",
+              "name": "MCP Server 3",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/3"
+            },
+            {
+              "id": "srv-4",
+              "name": "MCP Server 4",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/4"
+            },
+            {
+              "id": "srv-5",
+              "name": "MCP Server 5",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/5"
+            },
+            {
+              "id": "srv-6",
+              "name": "MCP Server 6",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/6"
+            },
+            {
+              "id": "srv-7",
+              "name": "MCP Server 7",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/7"
+            },
+            {
+              "id": "srv-8",
+              "name": "MCP Server 8",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/8"
+            },
+            {
+              "id": "srv-9",
+              "name": "MCP Server 9",
+              "transport": "http",
+              "url": "https://mcp.example.com/s/9"
+            }
+          ]
+        }
+      },
+      "errorHint": "mcpServers"
+    },
+    {
+      "id": "invalid-mcp-http-missing-url-and-credentials",
+      "description": "Rejects HTTP mcpServers[] entry missing both url and credentialsAction",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-no-endpoint",
+              "name": "HTTP Missing Endpoint",
+              "transport": "http"
+            }
+          ]
+        }
+      },
+      "errorHint": "url|credentialsAction"
+    },
+    {
+      "id": "invalid-mcp-http-non-https-url",
+      "description": "Rejects HTTP mcpServers[] entry with non-https URL",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-insecure",
+              "name": "Insecure HTTP MCP",
+              "transport": "http",
+              "url": "http://mcp.example.com/v1"
+            }
+          ]
+        }
+      },
+      "errorHint": "url|https"
+    },
+    {
+      "id": "invalid-mcp-http-embedded-credentials-url",
+      "description": "Rejects HTTP mcpServers[] entry with embedded URL credentials",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-embed-creds",
+              "name": "Embedded Creds MCP",
+              "transport": "http",
+              "url": "https://user:pass@mcp.example.com/v1"
+            }
+          ]
+        }
+      },
+      "errorHint": "url|credentials"
+    },
+    {
+      "id": "invalid-mcp-stdio-missing-command",
+      "description": "Rejects stdio mcpServers[] entry missing required command",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "stdio-no-cmd",
+              "name": "Stdio Missing Command",
+              "transport": "stdio"
+            }
+          ]
+        }
+      },
+      "errorHint": "command"
+    },
+    {
+      "id": "invalid-mcp-stdio-shell-injection-command",
+      "description": "Rejects stdio mcpServers[] command containing shell metacharacters",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "stdio-shell-inject",
+              "name": "Shell Injection MCP",
+              "transport": "stdio",
+              "command": "cmd; rm -rf /"
+            }
+          ]
+        }
+      },
+      "errorHint": "command"
+    },
+    {
+      "id": "invalid-mcp-stdio-with-url",
+      "description": "Rejects stdio mcpServers[] entry that declares url",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "stdio-with-url",
+              "name": "Stdio With URL",
+              "transport": "stdio",
+              "command": "node",
+              "url": "https://mcp.example.com/bad"
+            }
+          ]
+        }
+      },
+      "errorHint": "url"
+    },
+    {
+      "id": "invalid-mcp-stdio-with-headers",
+      "description": "Rejects stdio mcpServers[] entry that declares headers",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "stdio-with-headers",
+              "name": "Stdio With Headers",
+              "transport": "stdio",
+              "command": "node",
+              "headers": {
+                "X-Test": "1"
+              }
+            }
+          ]
+        }
+      },
+      "errorHint": "headers"
+    },
+    {
+      "id": "invalid-mcp-http-with-command",
+      "description": "Rejects HTTP mcpServers[] entry that declares command",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-with-cmd",
+              "name": "HTTP With Command",
+              "transport": "http",
+              "url": "https://mcp.example.com/ok",
+              "command": "node"
+            }
+          ]
+        }
+      },
+      "errorHint": "command"
+    },
+    {
+      "id": "invalid-mcp-http-with-args",
+      "description": "Rejects HTTP mcpServers[] entry that declares args",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-with-args",
+              "name": "HTTP With Args",
+              "transport": "http",
+              "url": "https://mcp.example.com/ok",
+              "args": [
+                "--port",
+                "8080"
+              ]
+            }
+          ]
+        }
+      },
+      "errorHint": "args"
+    },
+    {
+      "id": "invalid-mcp-http-with-env",
+      "description": "Rejects HTTP mcpServers[] entry that declares env",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-with-env",
+              "name": "HTTP With Env",
+              "transport": "http",
+              "url": "https://mcp.example.com/ok",
+              "env": {
+                "NODE_ENV": "production"
+              }
+            }
+          ]
+        }
+      },
+      "errorHint": "env"
+    },
+    {
+      "id": "invalid-mcp-undeclared-credentials-action",
+      "description": "Rejects mcpServers[] entry whose credentialsAction is not declared in service.actions",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "mcp-bad-creds",
+              "name": "Undeclared Credentials Action",
+              "transport": "http",
+              "credentialsAction": "missing.creds"
+            }
+          ]
+        }
+      },
+      "errorHint": "credentialsAction"
+    },
+    {
+      "id": "invalid-mcp-credentials-action-without-service",
+      "description": "Rejects pure-MCP plugin declaring credentialsAction without service",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": null,
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "mcp-no-service-creds",
+              "name": "No Service Credentials Action",
+              "transport": "http",
+              "credentialsAction": "mcp.creds"
+            }
+          ]
+        }
+      },
+      "extraFiles": {
+        "dist/service.mjs": null
+      },
+      "errorHint": "credentialsAction"
+    },
+    {
+      "id": "invalid-mcp-exposure",
+      "description": "Rejects invalid exposure mode on contributes.mcpServers[]",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "mcp-bad-exposure",
+              "name": "Invalid Exposure MCP",
+              "transport": "http",
+              "url": "https://mcp.example.com/v1",
+              "exposure": "flat-inject"
+            }
+          ]
+        }
+      },
+      "errorHint": "exposure"
+    },
+    {
+      "id": "invalid-ui-only-exported-capability",
+      "description": "Rejects exporting a ui-only service action via automation.capabilities.exports",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "internal.secret",
+              "title": "Internal UI Action",
+              "sideEffect": "read",
+              "exposure": "ui-only"
+            }
+          ]
+        },
+        "automation": {
+          "capabilities": {
+            "exports": [
+              {
+                "name": "fixture.internal.read",
+                "action": "internal.secret",
+                "title": "Leaked UI Action"
+              }
+            ]
+          }
+        }
+      },
+      "errorHint": "ui-only"
+    }
+  ]
+}

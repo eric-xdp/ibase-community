@@ -1,4 +1,4 @@
-# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.3）
+# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.4）
 
 > **设计原则（对标 Magpie / VS Code / Obsidian）**：
 > - **零客户端源码依赖**：外部开发者无需拉取或接触 `ibase-client` 源码；
@@ -15,8 +15,14 @@
 # 0. 团队 / 第三方开发者一键初始化完整插件工作区（含 dev.ps1/dev.sh、feed 策略模板与首个示例插件）
 ibase-plugin init-workspace ./my-plugin-workspace --name "我的插件工作区" --first-plugin my-biz-suite --first-name "我的业务套件"
 
-# 1. 生成模块化合规骨架（dist/service/ 按职责分层，自带 $schema、inputSchema、10 类错误码与 ctx.log）
-ibase-plugin create --id my-biz-suite --name "我的业务套件" --domain ecommerce --out ./my-biz-suite
+# 1. 按插件形态一键生成合规骨架（支持 5 种 --template 模式，默认 action-suite）
+ibase-plugin create --template action-suite --id my-biz-suite --name "我的业务套件" --domain general --out ./my-biz-suite
+
+# 其他 4 类官方形态模板：
+# ibase-plugin create --template pure-mcp       --id my-mcp-bridge   --name "外部 MCP 接入" --out ./my-mcp-bridge
+# ibase-plugin create --template model-provider --id my-model-gw     --name "模型供应商"     --out ./my-model-gw
+# ibase-plugin create --template daemon-remote  --id my-remote-gw    --name "远程协同网关"   --out ./my-remote-gw
+# ibase-plugin create --template agent-profile  --id my-role-pack    --name "专家角色技能包" --out ./my-role-pack
 
 # 2. 编写分模块业务服务与单元测试（使用 @ibase/plugin-sdk/runtime 与 @ibase/plugin-sdk/testing）
 node --test ./tests/*.test.mjs
@@ -48,31 +54,66 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
 
 ---
 
-## 2. 包导出清单
+## 2. 5 类插件脚手架模板（`ibase-plugin create --template`）
+
+| `--template` | 需要 `service` | 需要 `ui` | 生成骨架重点 |
+| --- | :---: | :---: | --- |
+| **`action-suite`**（默认） | 是（`on-demand`） | 推荐 | 模块化 `dist/service/`、`service.actions[]`、SQLite Schema、10 类错误码与四态写台账 |
+| **`pure-mcp`** | 仅 `credentialsAction` 需 | 否 | 零动作纯外部原生 MCP 骨架（`contributes.mcpServers[]`，默认 `exposure: "federated"`） |
+| **`model-provider`** | 是（`on-demand`） | 可选 | `contributes.modelProviders[]` + `modelsAction` / `credentialsAction` / `usageAction` 与 `available: false` 降级 |
+| **`daemon-remote`** | 是（`daemon`） | 可选 | `service.lifecycle: "daemon"` + `service.remote`（`events`/`controls`）+ `connectors[].allowedOrigins` + 断线指数退避重连骨架 |
+| **`agent-profile`** | 否 | 否 | 纯声明式角色与技能包（`agents[]` + `prompts/<id>.md` + `skills/<id>/SKILL.md`，零 Service/UI） |
+
+---
+
+## 3. 包导出清单
 
 | 导入路径 | 用途 |
 | --- | --- |
 | `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`okEnvelope`、`errEnvelope`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
-| `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext` |
+| `@ibase/plugin-sdk/swr` | 零依赖可选轻量 SWR 后台同步协调器（`inFlight` 去重、分级 TTL、结构指纹 Diff、失败退避），**仅限低频字典、类目树、账号/连接健康态与小型只读快照** |
+| `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext`，以及 v2.4 契约助手 **`assertModelProviderContract`**、**`assertMcpServerManifestContract`**、**`createMockMcpHttpServer`** |
 | `@ibase/plugin-sdk/i18n` | 零依赖中英双语运行期桥接（与宿主 `/_host/i18n.js` 实时联动） |
-| `@ibase/plugin-sdk/schema/plugin.schema.json` | `plugin.json` 标准 JSON Schema（Draft 2020-12），为 VS Code / JetBrains 提供实时补全与红线校验 |
-| `@ibase/plugin-sdk/contracts/ecommerce.v1.json` | 电商领域跨插件轻信号主题与能力桥契约字典 |
+| `@ibase/plugin-sdk/schema/plugin.schema.json` | `plugin.json` 标准 JSON Schema（Draft 2020-12，Spec v2.4），为 VS Code / JetBrains 提供实时补全与红线校验 |
+| `@ibase/plugin-sdk/contracts/ecommerce.v1.json` | 通用领域跨插件轻信号主题与能力桥契约字典示例 |
+| `@ibase/plugin-sdk/contracts/manifest-conformance-fixtures.json` | 跨仓库（Node CLI / Python 校验器 / `ibase-client` 宿主）共享的规范一致性测试夹具集（Spec v2.4） |
+
+### `@ibase/plugin-sdk/swr` 严格使用边界
+
+- **允许**：低频字典、类目/分组目录、账号与连接健康态、小型只读配置快照。
+- **严禁**：
+  1. **写前强一致校验**（外部不可逆写操作前必须实时强查 + 四态台账）；
+  2. **OAuth 令牌 / 短期凭据精确过期续期**（必须严格按 `expiresAt` / `refreshBeforeSeconds` 精准刷新）；
+  3. **大明细表全量指纹比对**（订单/流水/任务等大表必须走游标/时间窗口增量同步 + `ctx.db` SQLite 复合主键 `UPSERT`）；
+  4. **实时 Push 事件流**（WebSocket / SSE / 常驻长连接推送严禁退化为轮询 SWR）。
+
+### v2.4 新增测试助手速览（`@ibase/plugin-sdk/testing`）
+
+- `assertModelProviderContract(manifest, actions, ctx)`：端到端校验 `contributes.modelProviders[]` 声明、`modelsAction` / `credentialsAction` / `usageAction` 响应信封、`expiresAt` 短期凭据及 `available: false` 降级语义。
+- `assertMcpServerManifestContract(manifest)`：校验 `contributes.mcpServers[]` 的 `transport`（`http` / `stdio` 互斥）、`exposure`（`federated` / `passthrough`）、`url` / `command` / `credentialsAction` 与零动作插件合法性。
+- `createMockMcpHttpServer({ tools, onCall })`：启动零依赖本地 Node HTTP Mock MCP Server，离线验证外部原生 MCP `tools/list`、`tools/call` 与联邦调度链路。
 
 ---
 
-## 3. 强制运行期规范摘要
+## 4. 强制运行期规范摘要
 
 1. **10 类统一错误码（严禁自造顶层码）**：
    - `AUTH_EXPIRED`、`CAPTCHA_REQUIRED`（**硬熔断，恒为 `retryable: false`**）
    - `RATE_LIMITED`、`TIMEOUT`、`UPSTREAM_ERROR`（默认可退避重试）
    - `PERMISSION_DENIED`、`INVALID_PARAMS`、`NOT_FOUND`、`CONFLICT`、`NOT_CONFIGURED`（不可重试）
    - 细分上游原因一律放入 `error.subCode`，禁止失败伪造空成功 `ok: true`。
-2. **动作最小暴露、检索元数据与入参 Schema（Spec v2.3）**：
+2. **动作最小暴露、检索元数据与入参 Schema（Spec v2.3+）**：
    - `service.actions` 上限为 **500**（配合通用 MCP `search / describe / invoke` 懒加载，不再靠限制数量保护上下文）；
-   - 插件级可选 `summary`（≤ 200 字符）与 `domains[]`（≤ 32 项），动作级可选 `domain`（≤ 40 字符）与 `tags[]`（≤ 16 项、每项 ≤ 40 字符），用于多插件精准召回；
+   - 插件级可选 `summary`（≤ 200 字符）与 `domains[]`（≤ 32 项、每项 ≤ 48 字符），动作级可选 `domain`（≤ 48 字符）与 `tags[]`（≤ 16 项、每项 ≤ 40 字符），用于多插件精准召回；
    - 仅限插件 UI 内部调用的动作必须标注 `"exposure": "ui-only"`；面向 Agent/自动化的动作必须声明 `inputSchema`（宿主在进入子进程与写审批前即执行前置校验）。
-3. **模型供应商通用接入（`contributes.modelProviders[]`）**：
-   - 支持插件声明 OpenAI 兼容模型供应商（`id` / `name` / `protocol: 'openai-compatible'` / `modelsAction` / `credentialsAction` / `usageAction?`），将模型列表、短期凭据刷新与用量余额摘要接入基座模型层。
+3. **模型供应商、声明式 MCP 服务贡献与跨引擎角色清单（Spec v2.3 / v2.4）**：
+   - **模型供应商（`contributes.modelProviders[]`）**：支持插件声明最多 8 个 OpenAI 兼容模型供应商（`id` / `name` / `protocol: 'openai-compatible'` / `description?` / `modelsAction` / `credentialsAction` / `usageAction?`），将模型列表、短期凭据刷新与用量余额摘要接入基座模型层；
+   - **声明式 MCP 服务（`contributes.mcpServers[]`，Spec v2.4）**：
+     - 最多声明 **8** 个 MCP 服务，支持 `transport: 'http'`（远程 `https://` 端点，必须声明 `url` 或 `credentialsAction` 至少其一，可选静态 `headers`）与 `transport: 'stdio'`（本地子进程，必填无 Shell 元字符的 `command`，可选 `args` / `env`）；
+     - 暴露模式 `exposure` 默认 **`'federated'`**（严禁扁平铺开塞入 Agent 上下文，统一索引进 `CapabilitySearch`，通过 `ibase_plugin_search / describe / invoke` 按需检索与调用）；仅在宿主策略允许时可选 `'passthrough'` 直通模式；
+     - `defaultSideEffect` 默认 `'write'`（可选 `'read'` / `'write'`），`timeoutMs` 范围 `5000..300000`；如需动态签发端点/请求头/环境变量凭据，可声明 `credentialsAction`（须同时存在 `service` 且该动作已在 `service.actions` 中声明）；
+     - **零动作纯 MCP 插件**：`contractVersion === 2` 的插件声明 `contributes.mcpServers[]` 时可完全省略 `service`（0 动作），同时合法支持 `category: 'business'` 与 `category: 'mcp'`（使用 `credentialsAction` 时仍需声明 `service`）；
+   - **跨 Harness 通用角色清单（`agents[]`）**：支持插件声明顶层 `agents[]`（最多 8 项，须 `contractVersion: 2`，含 `id` / `name` / `description` / `promptFile` / `icon?` / `recommendedSkills?` / `preferredHarnessId?` / `preferredModelId?`；`promptFile` 须为插件目录内相对 `.md` 文件且 ≤ 32 KiB）。
 4. **网络、凭据边界与四态写台账（`LEDGER_STATUS`）**：
    - **v2.3 起彻底移除 `service.platformAccess` 与 `ctx.platform.*`**：插件在服务端进程内部自行管理业务登录、凭据与后端网络请求（`ctx.connections.fetch` 作为可选的宿主浏览器会话便利能力），模型接入统一改用 `contributes.modelProviders[]`；严禁将凭据写入日志或塞进返回给 Agent 的上下文，卸载/登出时须清理本地敏感状态；
    - 外部不可逆写动作在 `plugin.sqlite` 中严格记录 `not_sent` → `uncertain` → `succeeded` | `rejected`；超时必标 `uncertain` 并回查对账，严禁盲目重发。
