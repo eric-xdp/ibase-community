@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T04:44:24Z",
+  "generatedAt": "2026-12-12T10:59:28Z",
   "items": [
     {
       "id": "lark-openapi-mcp",
@@ -38,9 +38,9 @@
         ]
       },
       "riskNotice": "请为飞书自建应用按最小权限开通所需 OpenAPI 范围，勿泄露 APP_SECRET 或开启非必要的写权限。",
-      "stars": 887,
+      "stars": 889,
       "forks": 120,
-      "downloads": 103474,
+      "downloads": 96022,
       "updatedAt": "2025-08-14T05:39:18Z",
       "upstreamDescription": "飞书/Lark官方 OpenAPI MCP",
       "license": "MIT",
@@ -77,76 +77,11 @@
       }
     },
     {
-      "id": "notion-mcp-server",
-      "name": "Notion 官方工作区 MCP",
-      "description": "Notion 官方开源 MCP 服务，支持检索企业知识库、读取页面结构与同步项目数据库记录。",
-      "author": "makenotion",
-      "version": "2.1.0",
-      "repository": "https://github.com/makenotion/notion-mcp-server",
-      "repoSpec": "github:makenotion/notion-mcp-server",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "按关键词检索 Notion 工作区页面与数据库条目",
-        "读取页面块结构并辅助整理项目文档与会议纪要",
-        "支持基于官方 Integration 令牌接入团队空间"
-      ],
-      "domain": "knowledge",
-      "tags": [
-        "Notion",
-        "知识库",
-        "文档",
-        "协作"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "Node.js / npx",
-          "Notion Internal Integration Token"
-        ]
-      },
-      "riskNotice": "建议仅将 Notion Integration 连接授权给需要访问的指定页面或数据库，避免暴露整个团队空间。",
-      "stars": 4741,
-      "forks": 657,
-      "downloads": 1313507,
-      "updatedAt": "2026-10-29T16:10:22Z",
-      "upstreamDescription": "Official Notion MCP Server",
-      "license": "MIT",
-      "tag": "v2.1.0",
-      "mcpTemplate": {
-        "transport": "stdio",
-        "serverName": "notion",
-        "command": "npx",
-        "args": [
-          "-y",
-          "@notionhq/notion-mcp-server"
-        ],
-        "requiredEnv": [
-          "NOTION_TOKEN"
-        ],
-        "envFields": [
-          {
-            "key": "NOTION_TOKEN",
-            "label": "Notion Integration 令牌",
-            "placeholder": "ntn_...",
-            "secret": true,
-            "required": true
-          }
-        ]
-      }
-    },
-    {
       "id": "excel-mcp-server",
       "name": "Excel 智能表格处理 MCP",
       "description": "免安装 Microsoft Excel 的开源表格 MCP 服务，支持公式求值、透视表、多类图表与大文件流式读写，适合办公与电商数据报表处理。",
       "author": "haris-musa",
-      "version": "2.3.9",
+      "version": "2.4.0",
       "repository": "https://github.com/haris-musa/excel-mcp-server",
       "repoSpec": "github:haris-musa/excel-mcp-server",
       "trustSource": "community",
@@ -176,13 +111,13 @@
         ]
       },
       "riskNotice": "修改重要财务或电商导出报表前建议先备份原工作簿，必要时开启只读模式或通过 --allow-dir 限制目录边界。",
-      "stars": 4413,
-      "forks": 501,
-      "downloads": 260848,
-      "updatedAt": "2026-12-03T18:12:02Z",
+      "stars": 4415,
+      "forks": 503,
+      "downloads": 275565,
+      "updatedAt": "2026-12-09T09:12:15Z",
       "upstreamDescription": "Excel MCP server: let AI (Claude, Cursor, Codex) create and edit Excel files with charts, PivotTables, slicers and formulas. No Excel required.",
       "license": "MIT",
-      "tag": "v2.3.9",
+      "tag": "v2.4.0",
       "mcpTemplate": {
         "transport": "stdio",
         "serverName": "excel",
@@ -190,214 +125,6 @@
         "args": [
           "excel-mcp-server",
           "stdio"
-        ]
-      }
-    },
-    {
-      "id": "github-mcp-server",
-      "name": "GitHub 官方 MCP 服务",
-      "description": "GitHub 官方开源 MCP 服务端，提供代码仓库检索、Issue 与 Pull Request 协作及 Actions 工作流查询能力。",
-      "author": "github",
-      "version": "2.3.0",
-      "repository": "https://github.com/github/github-mcp-server",
-      "repoSpec": "github:github/github-mcp-server",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "检索仓库代码、提交历史与分支文件差异",
-        "查询与管理 Issue、Pull Request 及评审意见",
-        "查看 GitHub Actions 运行状态与安全告警"
-      ],
-      "domain": "dev",
-      "tags": [
-        "GitHub",
-        "代码",
-        "协作",
-        "官方"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "GitHub Personal Access Token"
-        ]
-      },
-      "riskNotice": "请按最小权限原则创建 GitHub Fine-grained Token，仅开放所需仓库范围，避免授予全账户写权限。",
-      "stars": 35040,
-      "forks": 5497,
-      "downloads": 31257,
-      "updatedAt": "2026-12-04T13:47:15Z",
-      "upstreamDescription": "GitHub's official MCP Server",
-      "license": "MIT",
-      "tag": "v2.3.0",
-      "mcpTemplate": {
-        "transport": "http",
-        "serverName": "github",
-        "url": "https://api.githubcopilot.com/mcp/",
-        "requiredEnv": [
-          "GITHUB_PERSONAL_ACCESS_TOKEN"
-        ],
-        "headerFields": [
-          {
-            "key": "Authorization",
-            "label": "GitHub 访问令牌",
-            "placeholder": "Bearer ghp_...",
-            "secret": true,
-            "required": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "context7-mcp",
-      "name": "Context7 实时开发文档查询",
-      "description": "Upstash 开源 MCP 服务，按库名与版本实时检索最新官方文档和代码示例，降低过时 API 幻觉。",
-      "author": "upstash",
-      "version": "@upstash/context7-mcp@4.9.7",
-      "repository": "https://github.com/upstash/context7",
-      "repoSpec": "github:upstash/context7",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "按包名解析目标开源库并拉取对应版本最新文档",
-        "按主题精准过滤代码片段，减少上下文噪音",
-        "通过官方托管 Streamable HTTP 端点即开即用，免本地下载依赖"
-      ],
-      "domain": "dev",
-      "tags": [
-        "文档",
-        "开发",
-        "开源库",
-        "MCP"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ]
-      },
-      "stars": 66020,
-      "forks": 3319,
-      "downloads": 5319655,
-      "updatedAt": "2026-12-07T12:41:44Z",
-      "upstreamDescription": "Context7 Platform -- Up-to-date docs for AI agents",
-      "license": "MIT",
-      "tag": "@upstash/context7-mcp@4.9.7",
-      "mcpTemplate": {
-        "transport": "http",
-        "serverName": "context7",
-        "url": "https://mcp.context7.com/mcp"
-      }
-    },
-    {
-      "id": "playwright-mcp",
-      "name": "Playwright 官方浏览器自动化 MCP",
-      "description": "Microsoft 官方 Playwright MCP 服务，基于无障碍树实现轻量、确定性的网页导航、表单交互与端到端自动化验证。",
-      "author": "microsoft",
-      "version": "0.0.86",
-      "repository": "https://github.com/microsoft/playwright-mcp",
-      "repoSpec": "github:microsoft/playwright-mcp",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "基于结构化无障碍快照执行点击、输入与导航操作",
-        "无需视觉模型即可完成网页检查与端到端流程验证",
-        "支持本地无头或可视化浏览器会话控制"
-      ],
-      "domain": "dev",
-      "tags": [
-        "浏览器",
-        "自动化",
-        "测试",
-        "官方"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "Node.js / npx",
-          "本地 Chromium / Edge / Chrome 浏览器"
-        ]
-      },
-      "riskNotice": "浏览器自动化可执行网页点击与表单提交，请勿在未人工复核情况下用于高敏感已登录后台的写入操作。",
-      "stars": 40638,
-      "forks": 3551,
-      "downloads": 43659284,
-      "updatedAt": "2026-12-01T22:33:59Z",
-      "upstreamDescription": "Playwright MCP server",
-      "license": "Apache-2.0",
-      "tag": "v0.0.86",
-      "mcpTemplate": {
-        "transport": "stdio",
-        "serverName": "playwright",
-        "command": "npx",
-        "args": [
-          "-y",
-          "@playwright/mcp@latest"
-        ]
-      }
-    },
-    {
-      "id": "mcp-sequential-thinking",
-      "name": "MCP Sequential Thinking 结构化推理",
-      "description": "Model Context Protocol 官方结构化分步推理服务，辅助复杂问题拆解、假设修订与多路径方案推演。",
-      "author": "modelcontextprotocol",
-      "version": "2.7.0",
-      "repository": "https://github.com/modelcontextprotocol/servers",
-      "repoSpec": "github:modelcontextprotocol/servers",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "将复杂决策与排错任务拆分为可追踪的推理步骤",
-        "支持对前序假设进行回溯修正与分支比较",
-        "无外部凭据依赖，本地 stdio 方式即开即用"
-      ],
-      "domain": "knowledge",
-      "tags": [
-        "推理",
-        "规划",
-        "官方",
-        "MCP"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "Node.js / npx"
-        ]
-      },
-      "stars": 92615,
-      "forks": 12048,
-      "downloads": 909514,
-      "updatedAt": "2026-12-05T09:05:23Z",
-      "upstreamDescription": "Model Context Protocol Reference Servers",
-      "tag": "v2.7.0",
-      "subpath": "src/sequentialthinking",
-      "mcpTemplate": {
-        "transport": "stdio",
-        "serverName": "sequential-thinking",
-        "command": "npx",
-        "args": [
-          "-y",
-          "@modelcontextprotocol/server-sequential-thinking"
         ]
       }
     },
@@ -446,7 +173,7 @@
         ],
         "allowScripts": true
       },
-      "stars": 142,
+      "stars": 144,
       "forks": 13,
       "updatedAt": "2026-10-12T17:00:21Z",
       "upstreamDescription": "自媒体视频发布前违规风险审核。检查画面/声音/文字/封面/评论/带货信息/资质/引流，输出 Pass→Blocker 五级风险报告。覆盖抖音/小红书/视频号/B站/快手+千川低质素材。Claude Code、codex、workbuddy、hermes  skill",
@@ -497,137 +224,12 @@
         ],
         "allowScripts": true
       },
-      "stars": 508,
+      "stars": 515,
       "forks": 96,
       "updatedAt": "2026-08-27T06:33:46Z",
       "upstreamDescription": "面向电商商品图生产场景的图片套图 Skill。仓库提供一套从商品图分析、卖点提炼、Prompt 组织到成图输出的脚本与配置，适合用在淘宝、京东、拼多多、抖音等国内平台，以及独立站、Amazon 等跨境场景。",
       "license": "Apache-2.0",
       "tag": "main"
-    },
-    {
-      "id": "odoo-mcp",
-      "name": "Odoo 私有化 ERP MCP 服务",
-      "description": "开源 Odoo MCP 连接器（支持社区版/企业版 16–20+），支持连接用户私有化部署与多实例账套，提供 41 个业务工具、11 个常用 Prompt 及受控写门控策略。",
-      "author": "erpipe-org",
-      "version": "0.0.0",
-      "repository": "https://github.com/erpipe-org/mcp-odoo",
-      "repoSpec": "github:erpipe-org/mcp-odoo",
-      "trustSource": "community",
-      "category": "mcp",
-      "kind": "mcp-server",
-      "capabilities": [
-        "直连用户私有化 Odoo 16–20+ 实例（兼容 JSON-2 与 XML-RPC，支持多实例）",
-        "提供 41 个销售、采购、库存、CRM 与财务查询/受控操作工具及 11 个场景 Prompt",
-        "内置写操作策略门控与诊断能力，零 Odoo 服务端额外插件依赖"
-      ],
-      "domain": "ecommerce",
-      "tags": [
-        "Odoo",
-        "ERP",
-        "私有化",
-        "销售库存",
-        "财务"
-      ],
-      "installMode": "mcp-template",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "uv (uvx) 与 Python 3.10+",
-          "用户私有化 Odoo 实例地址、数据库名、登录邮箱及 Odoo API Key"
-        ]
-      },
-      "riskNotice": "支持写操作门控策略，首次连接私有生产库建议先使用只读账号或测试库验证，切勿向对话粘贴明文密码或 API Key。",
-      "mcpTemplate": {
-        "transport": "stdio",
-        "serverName": "odoo",
-        "command": "uvx",
-        "args": [
-          "odoo-mcp"
-        ],
-        "requiredEnv": [
-          "ODOO_URL",
-          "ODOO_DB",
-          "ODOO_USERNAME",
-          "ODOO_PASSWORD"
-        ],
-        "envFields": [
-          {
-            "key": "ODOO_URL",
-            "label": "私有 Odoo 服务地址",
-            "placeholder": "https://erp.example.com",
-            "secret": false,
-            "required": true
-          },
-          {
-            "key": "ODOO_DB",
-            "label": "Odoo 数据库名",
-            "placeholder": "production",
-            "secret": false,
-            "required": true
-          },
-          {
-            "key": "ODOO_USERNAME",
-            "label": "Odoo 登录邮箱/账号",
-            "placeholder": "admin@example.com",
-            "secret": false,
-            "required": true
-          },
-          {
-            "key": "ODOO_PASSWORD",
-            "label": "Odoo API Key（推荐）或密码",
-            "placeholder": "在 Odoo 个人偏好 → 账号安全中生成 API Key",
-            "secret": true,
-            "required": true
-          }
-        ]
-      }
-    },
-    {
-      "id": "odoo-erp-skills",
-      "name": "Odoo 14–20 操作手册与业务编排 Skill",
-      "description": "零外部依赖的开源 Odoo Agent 技能包，内置 37 个标准核心模型字段与流转手册（销售/会计/库存/采购/CRM/MRP/HR），支持 JSON-2 与 XML-RPC 直连私有化 Odoo。",
-      "author": "OdaiAhmed99",
-      "version": "0.0.0",
-      "repository": "https://github.com/OdaiAhmed99/odoo-skills",
-      "repoSpec": "github:OdaiAhmed99/odoo-skills",
-      "trustSource": "community",
-      "category": "skill",
-      "kind": "skill-pack",
-      "capabilities": [
-        "内置 37 个标准 Odoo 模型字段与业务操作手册，帮助用户学习和使用 Odoo",
-        "自动适配 Odoo 19+ JSON-2 API 与 Odoo 14–18 XML-RPC，支持私有化多数据库配置",
-        "纯 Python 标准库零依赖运行，默认支持写前确认与 read_only 只读保护模式"
-      ],
-      "domain": "ecommerce",
-      "tags": [
-        "Odoo",
-        "ERP",
-        "操作指导",
-        "工作流",
-        "私有化"
-      ],
-      "installMode": "script-skill",
-      "compatibility": {
-        "platforms": [
-          "win32",
-          "darwin",
-          "linux"
-        ],
-        "prerequisites": [
-          "Python 3.9+（仅使用标准库，无需额外安装第三方依赖）",
-          "用户私有化 Odoo API Key（配置在本地 ~/.odoo/config.json 或环境变量）"
-        ]
-      },
-      "riskNotice": "含本地 Python 脚本（支持只读模式与写前确认），建议初次接入先在 ~/.odoo/config.json 中开启 read_only: true 并切勿将密钥发到对话中。",
-      "skillSpec": {
-        "skillRoot": "plugins/odoo/skills/odoo",
-        "entryFile": "SKILL.md",
-        "allowScripts": true
-      }
     }
   ]
 }
