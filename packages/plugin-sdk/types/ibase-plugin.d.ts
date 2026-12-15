@@ -137,10 +137,25 @@ export interface IbasePluginSlotWhen {
   hasMessage?: boolean;
 }
 
+export interface PluginActionApprovalFieldDeclaration {
+  /** 对应写动作入参中的顶层字段名（禁止敏感凭据键）。 */
+  field: string;
+  /** 审批确认主视图展示的人话字段名（1..48 字符）。 */
+  label: string;
+  /** 可选：原始枚举值到人类可读展示文案的映射表（最多 32 项）。 */
+  valueLabels?: Record<string, string>;
+  /** 可选：展示值单位后缀（1..24 字符）。 */
+  unit?: string;
+}
+
 export interface IbasePluginServiceActionDeclaration {
   name: string;
   title: string;
   sideEffect: 'read' | 'write';
+  /** 可选写操作风险等级（默认 'medium'；'high' 在全自动模式下可受高风险护栏保护且不可会话记住）。 */
+  riskLevel?: 'low' | 'medium' | 'high';
+  /** 可选（Spec v3.2.3+）：写动作主视图显式声明的人话摘要字段（最多 8 项，仅 sideEffect='write' 允许）。 */
+  approvalFields?: PluginActionApprovalFieldDeclaration[];
   /** 默认 'agent'；'ui-only' 仅允许插件界面内部调用，不向 Agent/远程通道/跨插件能力桥暴露。 */
   exposure?: 'agent' | 'ui-only';
   /** 可选模块/业务域分组（<=48 字符），用于通用 MCP 检索与上下文加权。 */
@@ -151,6 +166,14 @@ export interface IbasePluginServiceActionDeclaration {
   inputSchema?: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
   timeoutMs?: number;
+  /** 可选大结果/数据集缓存有效期（毫秒）；0 禁跨查询复用，10_000..604_800_000 为自定义时长。 */
+  cacheTtlMs?: number;
+  /** 可选缓存共享范围：'session' 仅会话内；'connection' 同连接下跨规则/对话/子代理共享。 */
+  cacheScope?: 'session' | 'connection';
+  /** 可选读缓存资源标签（最多 8 个），仅当写动作声明交集 invalidatesTags 时失效；不填则纯按 TTL 过期。 */
+  cacheTags?: string[];
+  /** 可选写动作失效标签（仅 sideEffect='write' 允许，最多 8 个，支持 '*'）。 */
+  invalidatesTags?: string[];
 }
 
 export type PluginModelProviderProtocol = 'openai-compatible';
@@ -227,9 +250,111 @@ export interface PluginMcpServerCredentialsResponse {
   refreshBeforeSeconds?: number;
 }
 
+export type PluginMessageChannelCapability = 'notify' | 'approval' | 'question';
+
+export interface PluginMessageChannelContribution {
+  /** Stable message channel identifier unique (case-insensitive) within this plugin. */
+  id: string;
+  /** Human-readable display name (1..80 clean chars). */
+  name: string;
+  /** Optional concise description (1..200 clean chars). */
+  description?: string;
+  /** Declared read service action returning available delivery endpoints. */
+  listEndpointsAction: string;
+  /** Declared write service action receiving routed messages from host MessageHub. */
+  deliverAction: string;
+  /** Optional declared write service action updating delivered cards/messages in place. */
+  updateDeliveryAction?: string;
+}
+
+export interface PluginMessageChannelEndpoint {
+  endpointId: string;
+  label: string;
+  channelTag?: string;
+  online: boolean;
+  boundTargetsCount?: number;
+  capabilities: PluginMessageChannelCapability[];
+}
+
+export interface PluginMessageChannelDeliverMessage {
+  id: string;
+  category?: 'plugin' | 'rule' | 'schedule' | 'action_required' | 'system';
+  topic?: string;
+  kind?: 'notice' | 'actionable';
+  level: PluginNoticeLevel;
+  title: string;
+  description?: string;
+  bodyMarkdown?: string;
+  evidence?: string[];
+  source?: {
+    kind?: 'host' | 'plugin';
+    origin?: 'plugin' | 'rule' | 'scheduler' | 'system';
+    module?: string;
+    pluginId?: string;
+    pluginName?: string;
+    businessPluginId?: string;
+    businessPluginName?: string;
+  };
+  actions?: Array<{
+    id?: string;
+    label: string;
+    kind: string;
+    target?: string;
+    params?: Record<string, string>;
+    primary?: boolean;
+  }>;
+  linkedEntity?: {
+    kind: 'inbox' | 'approval' | 'question' | 'rule' | 'schedule_run';
+    id: string;
+  };
+}
+
+export interface PluginMessageChannelDeliverRequest {
+  deliveryId: string;
+  endpointId: string;
+  message: PluginMessageChannelDeliverMessage;
+}
+
+export interface PluginMessageChannelDeliverResult {
+  ok: boolean;
+  externalMessageId?: string;
+  sentCount?: number;
+  retryable?: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface PluginMessageChannelUpdateDeliveryRequest {
+  endpointId: string;
+  externalMessageId: string;
+  status: string;
+  note?: string;
+  title?: string;
+  resolvedBy?: string;
+}
+
+export interface PluginMessageChannelUpdateDeliveryResult {
+  ok: boolean;
+  updated: boolean;
+  errorMessage?: string;
+}
+
+export interface PluginMessageTopicContribution {
+  /** Stable topic identifier unique within this plugin. */
+  id: string;
+  /** Human-readable topic title (1..80 clean chars). */
+  title: string;
+  /** Optional concise description (1..200 clean chars). */
+  description?: string;
+  /** Optional default severity level for this topic. */
+  defaultLevel?: PluginNoticeLevel;
+}
+
 export interface PluginContributesDeclaration {
   modelProviders?: PluginModelProviderContribution[];
   mcpServers?: PluginMcpServerContribution[];
+  messageChannels?: PluginMessageChannelContribution[];
+  messageTopics?: PluginMessageTopicContribution[];
 }
 
 export interface PluginAgentProfileDeclaration {
@@ -321,6 +446,538 @@ export interface PluginModelProviderUsageResponse {
   updatedAt: string;
 }
 
+export type PluginMonitorMetricValueType = 'number' | 'boolean' | 'string' | 'enum';
+export type PluginMonitorCompareOp = 'GT' | 'GTE' | 'LT' | 'LTE' | 'EQ' | 'NE' | 'IN' | 'NOT_IN';
+
+export interface PluginAutomationMonitorParamOptionSource {
+  action: string;
+  itemsPath?: string;
+  valueField?: string;
+  labelField?: string;
+  summaryField?: string;
+  objectType?: string;
+}
+
+export interface PluginAutomationMonitorMetric {
+  path: string;
+  label: string;
+  valueType: PluginMonitorMetricValueType;
+  unit?: string;
+  description?: string;
+  defaultOp?: PluginMonitorCompareOp;
+  defaultValue?: number | boolean | string;
+  minimum?: number;
+  exclusiveMinimum?: number;
+  maximum?: number;
+  exclusiveMaximum?: number;
+  enumValues?: Array<string | number | boolean>;
+}
+
+export interface PluginAutomationMonitorDeclaration {
+  id: string;
+  title: string;
+  description?: string;
+  action: string;
+  objectType?: string;
+  targetParamKey?: string;
+  paramSources?: Record<string, PluginAutomationMonitorParamOptionSource>;
+  metrics: PluginAutomationMonitorMetric[];
+}
+
+export interface PluginAutomationTemplateCondition {
+  metricPath: string;
+  op: PluginMonitorCompareOp;
+  value: number | boolean | string | Array<string | number | boolean>;
+}
+
+export interface PluginAutomationTemplateDeclaration {
+  id: string;
+  title: string;
+  description?: string;
+  monitorId: string;
+  defaultSchedule?:
+    | { mode: 'cron'; expression: string }
+    | { mode: 'interval_window'; intervalMinutes: number };
+  defaultParams?: Record<string, unknown>;
+  defaultCondition?: PluginAutomationTemplateCondition;
+  defaultActionSummary?: string;
+}
+
+// ---------------- Rule Center Spec v3 Contract Types ----------------
+
+export type StandardRuleLinkKey =
+  | 'sku_code'
+  | 'spu_code'
+  | 'barcode'
+  | 'order_no'
+  | 'ticket_no'
+  | 'contract_no'
+  | 'invoice_no'
+  | 'shop_id'
+  | 'warehouse_code'
+  | 'customer_code'
+  | 'supplier_code'
+  | 'user_email'
+  | 'employee_no'
+  | 'account_id'
+  | 'external_id'
+  | 'url';
+
+export type RuleFactStatus =
+  | 'VALID'
+  | 'DATA_UNAVAILABLE'
+  | 'AUTH_REQUIRED'
+  | 'FACTS_UNSTABLE'
+  | 'WRITE_CONFLICT';
+
+export type RuleMetricValueType = 'number' | 'boolean' | 'string' | 'enum';
+export type RuleCompareOpV3 = 'GT' | 'GTE' | 'LT' | 'LTE' | 'EQ' | 'NE' | 'IN' | 'NOT_IN';
+export type RuleBindMode = 'global' | 'by_object';
+export type RuleActionGranularity = 'per_object' | 'batch' | 'per_run';
+export type RuleTargetModeV3 = 'global' | 'all' | 'filter' | 'explicit';
+export type RuleGroupLogicOp = 'AND' | 'OR';
+export type RuleInnerLogicOp = 'ALL' | 'ANY' | 'NONE';
+export type RuleDeltaMode =
+  | 'current'
+  | 'delta_since_last'
+  | 'newly_entered'
+  | 'delta_since_last_action';
+
+export type RuleObjectRef = PluginObjectRef;
+
+export interface RuleCenterObjectTypeDecl {
+  id: string;
+  label: string;
+  description?: string;
+  parentType?: string;
+  linkKeys?: string[];
+  selectorAction: string;
+  filterSchema?: Record<string, unknown>;
+  detailPageId?: string;
+}
+export type RuleObjectTypeMeta = RuleCenterObjectTypeDecl;
+
+export interface RuleCenterWindowDecl {
+  id: string;
+  label: string;
+  supportsCustomDays?: boolean;
+  supportsDateRange?: boolean;
+}
+
+export interface RuleCenterMetricBounds {
+  min?: number;
+  exclusiveMin?: number;
+  max?: number;
+  exclusiveMax?: number;
+  enumValues?: Array<string | number | boolean>;
+}
+
+export interface RuleCenterMetricDecl {
+  id: string;
+  label: string;
+  description?: string;
+  valueType: RuleMetricValueType;
+  unit?: string;
+  precision?: number;
+  operators?: RuleCompareOpV3[];
+  bounds?: RuleCenterMetricBounds;
+  supportsDelta?: boolean;
+  defaultOp?: RuleCompareOpV3;
+  defaultValue?: number | boolean | string;
+}
+export type RuleMetricMeta = RuleCenterMetricDecl;
+
+export interface RuleCenterFactSourceDecl {
+  id: string;
+  label: string;
+  description?: string;
+  bindMode: RuleBindMode;
+  acceptsObjectTypes?: string[];
+  acceptsLinkKeys?: string[];
+  fetchAction: string;
+  maxBatchSize?: number;
+  cacheTtlMs?: number;
+  cacheScope?: 'session' | 'connection';
+  cacheTags?: string[];
+  windows: RuleCenterWindowDecl[];
+  paramsSchema?: Record<string, unknown>;
+  metrics: RuleCenterMetricDecl[];
+}
+export type RuleFactSourceMeta = RuleCenterFactSourceDecl;
+
+export interface RuleCenterActionDecl {
+  id: string;
+  label: string;
+  description?: string;
+  bindMode: RuleBindMode;
+  acceptsObjectTypes?: string[];
+  acceptsLinkKeys?: string[];
+  granularity: RuleActionGranularity;
+  maxBatchSize?: number;
+  invalidatesTags?: string[];
+  action: string;
+  sideEffect: 'read' | 'write';
+  paramsSchema?: Record<string, unknown>;
+  conflictsWith?: string[];
+}
+export type RuleActionMeta = RuleCenterActionDecl;
+
+export interface RuleCenterPresetDecl {
+  id: string;
+  label: string;
+  description?: string;
+  defaultObjectType?: string;
+  pinnedFactSources?: string[];
+  pinnedActions?: string[];
+  draftSeed?: Record<string, unknown>;
+}
+export type RulePresetMeta = RuleCenterPresetDecl;
+
+// ---------------- Spec v3.2 Automated SOP, Pluggable Provider SPI & Anti-Runaway Ledger Types ----------------
+
+export type SopStatus = 'active' | 'draining' | 'paused' | 'archived';
+export type SopTaskRole = 'producer' | 'observer';
+
+export interface SopProviderDeclaration {
+  /** Declared read-only non-ui-only service action returning available SOP template summaries. */
+  listAction: string;
+  /** Declared read-only non-ui-only service action returning a full SopTemplateSpec by id/version. */
+  getAction: string;
+  /** Optional declared non-ui-only service action publishing a sanitized SopTemplateSpec. */
+  publishAction?: string;
+  /** Optional declared read-only non-ui-only service action checking newer template versions. */
+  checkUpdatesAction?: string;
+}
+
+export interface SopTemplateTaskSpec {
+  id: string;
+  title: string;
+  role: SopTaskRole;
+  promptTemplate: string;
+  schedule?: string;
+  enabled?: boolean;
+}
+
+export interface HostRuleThrottle {
+  cooldownSec?: number;
+  maxPerDay?: number;
+  /** Trigger mode: 'always' (default) or 'edge' (rising-edge hysteresis). */
+  triggerMode?: 'always' | 'edge';
+  /** Per-target daily execution cap persisted in SQLite. */
+  maxPerDayPerTarget?: number;
+  /** Per-target lifetime cumulative execution cap. */
+  maxTotalPerTarget?: number;
+  /** Deduplicate consecutive ticks whose normalized facts SHA-256 fingerprint is unchanged. */
+  dedupeSameFacts?: boolean;
+  /** Per-target daily cumulative numeric delta cap (paired with deltaParamKey). */
+  maxDailyDeltaPerTarget?: number;
+  /** Action param field name carrying the numeric delta value. */
+  deltaParamKey?: string;
+}
+
+export type RuleTargetLedgerOutcome = 'succeeded' | 'denied' | 'failed' | 'uncertain' | 'skipped';
+
+export interface RuleTargetLedgerEntry {
+  ruleId: string;
+  objectKey: string;
+  label?: string;
+  todayDate: string;
+  todayExecutions: number;
+  todayDelta: number;
+  totalExecutions: number;
+  totalDelta: number;
+  lastMatched: boolean;
+  lastFactsHash: string | null;
+  /** Sanitized metric facts snapshot captured at the last successful action execution (delta_since_last_action anchor). */
+  lastActionFacts?: Record<string, unknown> | null;
+  lastExecutedAt: string | null;
+  lastOutcome: RuleTargetLedgerOutcome | null;
+  lastActionSummary: string | null;
+  cooldownUntil: number | null;
+  muted: boolean;
+  mutedReason: string | null;
+  updatedAt: string;
+}
+
+export interface SopTemplateRuleSpec {
+  id: string;
+  title: string;
+  description?: string;
+  priority?: number;
+  isGuardrail?: boolean;
+  exitSopOnSuccess?: boolean;
+  schedule?: string;
+  conditionProgramV3?: RuleConditionProgramV3;
+  actions: Array<Record<string, unknown>>;
+  throttle?: HostRuleThrottle | Record<string, unknown>;
+  autoPreauthorizeWrite?: boolean;
+}
+
+export interface SopTemplateSpec {
+  schemaVersion: 1;
+  id: string;
+  version: string;
+  title: string;
+  description?: string;
+  pluginId?: string;
+  providerPluginId?: string;
+  paramsSchema?: Record<string, unknown>;
+  defaultParams?: Record<string, unknown>;
+  rules: SopTemplateRuleSpec[];
+  tasks?: SopTemplateTaskSpec[];
+  changelog?: string;
+}
+
+export interface RuleCenterPluginMetadata {
+  schemaVersion: 3;
+  revision: string;
+  objectTypes: RuleCenterObjectTypeDecl[];
+  factSources: RuleCenterFactSourceDecl[];
+  actions: RuleCenterActionDecl[];
+  presets?: RuleCenterPresetDecl[];
+  /** Optional Spec v3.2 static SOP templates shipped by this plugin (up to 16 items). */
+  sopTemplates?: SopTemplateSpec[];
+}
+export type PluginRuleCenterMetadata = RuleCenterPluginMetadata;
+
+export interface PluginRuleCenterCoordinationDecl {
+  verifyRunAction?: string;
+  reportRunAction?: string;
+  syncRuleAction?: string;
+  transferOwnerAction?: string;
+}
+export type PluginRuleCenterCoordination = PluginRuleCenterCoordinationDecl;
+
+export interface RuleCenterEventDecl {
+  /** Event topic in `<domain>.<entity>.<event>` format. */
+  topic: string;
+  /** Human-readable Chinese/English display label (1..80 chars). */
+  label: string;
+  description?: string;
+  /** Optional associated objectType declared in this plugin. */
+  objectType?: string;
+  /** Optional cross-plugin standard link keys (up to 8). */
+  linkKeys?: string[];
+  /** Optional strongly-typed event payload fields readable by event-triggered rules (up to 24). */
+  fields?: RuleCenterMetricDecl[];
+}
+
+export interface PluginRuleCenterDeclaration {
+  specVersion: 3;
+  staticMetadata?: RuleCenterPluginMetadata;
+  metadataAction?: string;
+  metadataTtlSec?: number;
+  coordination?: PluginRuleCenterCoordinationDecl;
+  /** Optional Spec v3.1 structured business event definitions (up to 32 items). */
+  events?: RuleCenterEventDecl[];
+  /** Optional Spec v3.2 pluggable SOP asset provider SPI hooks. */
+  sopProvider?: SopProviderDeclaration;
+}
+
+export interface RuleFactValueWrapper {
+  value: unknown;
+  status?: 'ok' | 'missing' | 'stale' | 'error';
+}
+
+export interface RuleWindowSelection {
+  id: string;
+  days?: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface RuleObjectSelectRequest {
+  objectType: string;
+  connectionId?: string;
+  parentRef?: PluginObjectRef;
+  query?: string;
+  filters?: Record<string, unknown>;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RuleObjectSelectItem {
+  ref: PluginObjectRef;
+  linkValues?: Record<string, string>;
+  parentRef?: PluginObjectRef;
+  hasChildren?: boolean;
+}
+
+export interface RuleObjectSelectResponse {
+  items: RuleObjectSelectItem[];
+  total: number;
+  hasMore: boolean;
+  nextCursor?: string;
+}
+
+export interface RuleFactFetchRequest {
+  ruleId: string;
+  runId: string;
+  factSourceId: string;
+  window: RuleWindowSelection;
+  metricIds: string[];
+  params?: Record<string, unknown>;
+  cursor?: string;
+  targets?: Array<{
+    objectKey: string;
+    ref: PluginObjectRef;
+    mappedKey?: string;
+  }>;
+  watermark?: {
+    cursor?: string;
+    lastRunAt?: string;
+    seenIdsHash?: string;
+  };
+}
+
+export interface RuleFactFetchResponse {
+  factStatus: RuleFactStatus;
+  statusMessage?: string;
+  globalMetrics?: Record<string, RuleFactValueWrapper>;
+  byObject?: Record<string, {
+    ref?: PluginObjectRef;
+    metrics: Record<string, RuleFactValueWrapper>;
+    summary?: string;
+    deepLink?: { pageId: string; params?: Record<string, string> };
+  }>;
+  hasMore?: boolean;
+  nextCursor?: string;
+  dataRef?: string;
+  cacheTtlMs?: number;
+  cacheScope?: 'session' | 'connection';
+  cacheTags?: string[];
+  expiresAt?: string;
+  nextWatermark?: { cursor?: string; lastRunAt?: string };
+}
+
+export interface RuleFactOperand {
+  pluginId: string;
+  factSourceId: string;
+  window: RuleWindowSelection;
+  metricId: string;
+  keyMapping?: { fromTargetAttr: string; toParam: string };
+  params?: Record<string, unknown>;
+}
+
+export type RuleConditionRhsV3 =
+  | { mode: 'FIXED'; value: unknown }
+  | { mode: 'FACT'; operand: RuleFactOperand; multiplierPct?: number };
+
+export interface RuleConditionLeafV3 {
+  kind: 'compare_v3';
+  id?: string;
+  lhs: RuleFactOperand;
+  op: RuleCompareOpV3;
+  rhs: RuleConditionRhsV3;
+  deltaMode?: RuleDeltaMode;
+  /** Baseline policy when deltaMode === 'delta_since_last_action' and no prior action snapshot exists ('allow' | 'wait', default 'allow'). */
+  initialBaseline?: 'allow' | 'wait';
+}
+
+export interface RuleConditionGroupV3 {
+  id?: string;
+  logic: RuleInnerLogicOp;
+  children: RuleConditionLeafV3[];
+}
+
+export interface RuleConditionProgramV3 {
+  groupLogic: RuleGroupLogicOp;
+  groups: RuleConditionGroupV3[];
+}
+
+export interface RuleTargetSpecV3 {
+  mode: RuleTargetModeV3;
+  pluginId?: string;
+  objectType?: string;
+  filters?: Record<string, unknown>;
+}
+
+export type RuleSchemaDriftKind =
+  | 'missing_object_type'
+  | 'missing_fact_source'
+  | 'missing_window'
+  | 'missing_metric'
+  | 'missing_action'
+  | 'side_effect_changed'
+  | 'bind_mode_changed';
+
+export interface RuleSchemaDriftIssue {
+  kind: RuleSchemaDriftKind;
+  pluginId: string;
+  refId: string;
+  parentRefId?: string;
+  message: string;
+}
+
+export type RuleCoordinationVerifyDecisionKind =
+  | 'PROCEED'
+  | 'SKIP_NOT_OWNER'
+  | 'SKIP_ALREADY_RUN'
+  | 'STALE_CONFIG';
+
+export interface RuleCoordinationVerifyRequest {
+  ruleId: string;
+  windowKey: string;
+  runtimeKey: string;
+  configRevision: string;
+  scheduledAt: string;
+}
+
+export type RuleCoordinationVerifyResponse =
+  | {
+      decision: 'PROCEED';
+      runToken?: string;
+      leaseExpiresAt?: string;
+      ownerRuntimeKey?: string;
+      serverTime?: string;
+      reason?: string;
+    }
+  | {
+      decision: 'SKIP_NOT_OWNER';
+      latestOwnerRuntimeKey?: string;
+      serverTime?: string;
+      reason?: string;
+    }
+  | {
+      decision: 'SKIP_ALREADY_RUN';
+      serverTime?: string;
+      reason?: string;
+    }
+  | {
+      decision: 'STALE_CONFIG';
+      latestRuleSnapshot?: Record<string, unknown>;
+      ownerRuntimeKey?: string;
+      serverTime?: string;
+      reason?: string;
+    };
+
+export interface RuleCoordinationReportRequest {
+  batchId: string;
+  ruleId: string;
+  runId: string;
+  windowKey: string;
+  configRevision: string;
+  runtimeKey: string;
+  identityHash: string;
+  [key: string]: unknown;
+}
+
+export interface RuleCoordinationTransferOwnerRequest {
+  ruleId: string;
+  targetRuntimeKey: string;
+  expectedUpdatedAt: string;
+  currentRuntimeKey?: string;
+}
+
+export interface RuleCoordinationTransferOwnerResponse {
+  ok?: boolean;
+  ownerRuntimeKey?: string;
+  latestOwnerRuntimeKey?: string;
+  updatedAt?: string;
+  code?: string;
+  reason?: string;
+}
+
 export interface IbasePluginManifestV2 {
   $schema?: string;
   id: string;
@@ -387,6 +1044,16 @@ export interface IbasePluginManifestV2 {
       }>;
       consumes?: string[];
     };
+    /**
+     * @deprecated Spec v2.5 过渡字段，仅保留向下兼容；新插件请统一使用 `automation.ruleCenter`（Spec v3.1）。
+     */
+    monitors?: PluginAutomationMonitorDeclaration[];
+    /**
+     * @deprecated Spec v2.5 过渡字段，仅保留向下兼容；新插件请统一使用 `automation.ruleCenter.staticMetadata.presets`。
+     */
+    templates?: PluginAutomationTemplateDeclaration[];
+    /** Spec v3 / v3.1 规则中心 4 积木对象本体声明、结构化事件及 L3 云端多端协同钩子。 */
+    ruleCenter?: PluginRuleCenterDeclaration;
   };
   ui?: {
     navGroup?: PluginNavGroupDeclaration;
@@ -550,6 +1217,48 @@ export interface PluginNotifyInput {
   action?: PluginNoticeAction;
 }
 
+export type PluginMessageActionKind = 'openPage' | 'openDockTab' | 'askAi';
+
+export interface PluginMessageAskAiPayload {
+  prompt: string;
+  contextTitle?: string;
+  contextBody?: string;
+  ruleId?: string;
+  pluginId?: string;
+  runId?: string;
+  taskId?: string;
+}
+
+export interface PluginMessagePublishAction {
+  id?: string;
+  label: string;
+  kind: PluginMessageActionKind;
+  target?: string;
+  params?: Record<string, string>;
+  aiPayload?: PluginMessageAskAiPayload;
+  primary?: boolean;
+}
+
+export interface PluginMessagePublishInput {
+  topic?: string;
+  kind?: 'notice' | 'actionable';
+  level?: PluginNoticeLevel;
+  title: string;
+  description?: string;
+  bodyMarkdown?: string;
+  evidence?: string[];
+  dedupeKey?: string;
+  durationMs?: number;
+  persist?: boolean;
+  action?: PluginMessagePublishAction;
+  actions?: PluginMessagePublishAction[];
+}
+
+export interface PluginMessagesApi {
+  /** 向客户端统一消息中心（MessageHub）发布结构化业务消息。 */
+  publish(input: PluginMessagePublishInput): Promise<{ id: string; deduped?: boolean }>;
+}
+
 export type PluginConfirmTone = 'default' | 'danger';
 
 export interface PluginConfirmInput {
@@ -645,6 +1354,7 @@ export interface IbasePluginBridge {
   };
   runtime?: PluginRuntimeApi;
   inbox?: PluginInboxApi;
+  messages?: PluginMessagesApi;
   ai?: PluginAiApi;
   agent: {
     attachRef(ref: PluginObjectRef): Promise<PluginObjectRef>;
@@ -829,6 +1539,10 @@ export interface PluginRuntimeApi {
       mode?: 'draft' | 'background' | 'background-run';
     }): Promise<{ accepted: boolean; reason?: string; coalesced?: boolean; effectiveMode?: 'draft' | 'background-run' }>;
   };
+  rules?: {
+    /** 通知宿主立即失效本插件的规则中心动态元数据缓存并触发规则契约完整性守护检查。 */
+    invalidateMetadata(reason?: string): Promise<{ ok: boolean; checkedRules?: number; pausedRules?: number }>;
+  };
   audits(limit?: number): Promise<unknown[]>;
 }
 
@@ -983,6 +1697,42 @@ export interface PluginServiceContext {
     list(prefix?: string): Promise<Array<{ key: string; value: unknown }>>;
   };
   db: PluginDbClient;
+  /** 宿主通用数据集与大结果文件仓（Spec v3.1：支持自然键超集复用、标签写失效、本地 0 Token 二次聚合与四重自动清理）。 */
+  dataset: {
+    save(input: {
+      records: Record<string, unknown>[];
+      schemaId?: string;
+      fields?: string[];
+      queryKey?: string;
+      grainKey?: string;
+      cacheScope?: 'session' | 'connection';
+      cacheTags?: string[];
+      coverage?: 'all' | 'subset';
+      ttlMs?: number;
+      expiresAt?: string | number;
+      runKind?: 'session' | 'task_run' | 'rule_tick';
+      connectionId?: string;
+      summary?: Record<string, unknown>;
+    }): Promise<Record<string, unknown>>;
+    find(input: {
+      queryKey?: string;
+      grainKey?: string;
+      requiredFields?: string[];
+      requireAllCoverage?: boolean;
+      cacheScope?: 'session' | 'connection';
+      connectionId?: string;
+      runKind?: 'session' | 'task_run' | 'rule_tick';
+    }): Promise<Record<string, unknown> | null>;
+    read(input: {
+      ref: string;
+      cursor?: number;
+      limit?: number;
+      fields?: string[];
+      maxBytes?: number;
+    }): Promise<Record<string, unknown>>;
+    query(input: Record<string, unknown>): Promise<Record<string, unknown>>;
+    invalidate(input?: { connectionId?: string; tags?: string[] }): Promise<{ invalidatedScopes?: number; invalidatedTags?: number }>;
+  };
   connections: {
     list(): Promise<BusinessConnectionSummary[]>;
     getCredentialStatus?(connectionId?: string): Promise<{ hasCredentials: boolean; accountName?: string; updatedAt?: string }>;
@@ -1013,6 +1763,7 @@ export interface PluginServiceContext {
   };
   runtime?: PluginRuntimeApi;
   inbox?: PluginInboxApi;
+  messages?: PluginMessagesApi;
   ai?: PluginAiApi;
   remote?: {
     grantStatus(): Promise<{ granted: boolean; grant?: unknown }>;
@@ -1076,6 +1827,257 @@ export interface PluginServiceModule {
   actions?: Record<string, PluginServiceActionHandler>;
   activate?(api: PluginServiceRegisterApi): Promise<void> | void;
   dispose?(): Promise<void> | void;
+}
+
+// ---------------- Business Write Approval Diff, Declarative Cards & Lightweight Playbook (Additive v3.1+) ----------------
+
+export type BusinessApprovalDiffScalar = string | number | boolean | null;
+
+export interface BusinessApprovalDiffLabeledValue {
+  /** 可选原始机器值（用于悬停提示与技术详情对照）。 */
+  value?: BusinessApprovalDiffScalar;
+  /** 主视图优先展示的人类可读文案（如「待审批」「已确认采购」）。 */
+  label: string;
+}
+
+export type BusinessApprovalDiffValue =
+  | BusinessApprovalDiffScalar
+  | BusinessApprovalDiffLabeledValue;
+
+export interface BusinessApprovalDiffItem {
+  field: string;
+  label?: string;
+  /** 变更前值：标量或 `{ value, label }` 结构；主视图优先展示 `beforeLabel` / `label`。 */
+  before?: BusinessApprovalDiffValue;
+  /** 变更后值：标量或 `{ value, label }` 结构；主视图优先展示 `afterLabel` / `label`。 */
+  after?: BusinessApprovalDiffValue;
+  /** 可选（Spec v3.2.3+）：变更前人类可读展示文案（主视图优先显示，原始值放入悬停提示或技术详情）。 */
+  beforeLabel?: string;
+  /** 可选（Spec v3.2.3+）：变更后人类可读展示文案（主视图优先显示，原始值放入悬停提示或技术详情）。 */
+  afterLabel?: string;
+  unit?: string;
+}
+
+export interface BusinessApprovalDisplayField {
+  /** 可选：关联写操作入参原始字段名（用于技术详情对照与去重）。 */
+  field?: string;
+  /** 主视图展示的中文/人话字段名。 */
+  label: string;
+  /** 字段值：标量或 `{ value, label }` 结构；若提供 `valueLabel` 或 `label`，主视图优先展示人话文案。 */
+  value?: BusinessApprovalDiffValue;
+  /** 可选：人类可读展示文案（主视图优先显示，原始值放入悬停提示或技术详情）。 */
+  valueLabel?: string;
+  unit?: string;
+}
+
+export interface BusinessApprovalDiff {
+  riskLevel?: 'low' | 'medium' | 'high';
+  impactCount?: number;
+  targetSummary?: string;
+  changes: BusinessApprovalDiffItem[];
+  /** 可选（Spec v3.2.3+）：插件显式声明的主视图人话摘要字段（如「备注说明」「审批结论」）。 */
+  displayFields?: BusinessApprovalDisplayField[];
+}
+
+export type BusinessCardTone = 'primary' | 'default' | 'danger';
+export type BusinessBadgeTone = 'positive' | 'negative' | 'warning' | 'neutral' | 'info';
+
+export type BusinessColumnFormat =
+  | 'text'
+  | 'number'
+  | 'currency'
+  | 'percent'
+  | 'badge'
+  | 'tags'
+  | 'boolean'
+  | 'date'
+  | 'progress'
+  | 'link';
+
+export type BusinessCellValue =
+  | string
+  | number
+  | boolean
+  | null
+  | Array<string | number>
+  | Record<string, unknown>;
+
+export interface BusinessStatusBadge {
+  label: string;
+  tone?: BusinessBadgeTone;
+}
+
+export interface BusinessCardAction {
+  label: string;
+  prompt: string;
+  tone?: BusinessCardTone;
+}
+
+export interface BusinessKpiCardSpec {
+  kind: 'kpi';
+  title: string;
+  subtitle?: string;
+  metrics: Array<{
+    label: string;
+    value: string | number;
+    delta?: string;
+    tone?: 'positive' | 'negative' | 'warning' | 'neutral';
+  }>;
+  actions?: BusinessCardAction[];
+}
+
+export interface BusinessTableColumn {
+  key: string;
+  label: string;
+  align?: 'left' | 'right' | 'center';
+  format?: BusinessColumnFormat;
+  sortable?: boolean;
+  filterable?: boolean;
+  badgeTones?: Record<string, BusinessBadgeTone>;
+  currencySymbol?: string;
+}
+
+export interface BusinessTableFilterSpec {
+  key: string;
+  label?: string;
+  type: 'select' | 'multi-select' | 'range';
+  options?: string[];
+}
+
+export interface BusinessTableRowAction {
+  label: string;
+  promptTemplate: string;
+  tone?: BusinessCardTone;
+}
+
+export interface BusinessTableBatchAction {
+  label: string;
+  promptTemplate: string;
+  tone?: BusinessCardTone;
+  requireSelection?: boolean;
+}
+
+export interface BusinessTableCardSpec {
+  kind: 'table';
+  title: string;
+  subtitle?: string;
+  columns: BusinessTableColumn[];
+  rows: Array<Record<string, BusinessCellValue>>;
+  rowKey?: string;
+  selectable?: boolean;
+  searchable?: boolean;
+  sortable?: boolean;
+  pageSize?: number;
+  expandable?: boolean;
+  filters?: BusinessTableFilterSpec[];
+  rowActions?: BusinessTableRowAction[];
+  batchActions?: BusinessTableBatchAction[];
+}
+
+export interface BusinessFormCardSpec {
+  kind: 'form';
+  title: string;
+  description?: string;
+  fields: Array<{
+    name: string;
+    label: string;
+    type: 'text' | 'number' | 'select' | 'textarea' | 'date' | 'toggle';
+    required?: boolean;
+    placeholder?: string;
+    defaultValue?: string | number | boolean;
+    options?: Array<{ label: string; value: string }>;
+  }>;
+  submitLabel?: string;
+  promptTemplate: string;
+}
+
+export interface BusinessPlaybookCardSpec {
+  kind: 'playbook';
+  title: string;
+  summary?: string;
+  steps: Array<{
+    id: string;
+    kind: 'action' | 'dataset' | 'llm' | 'approval';
+    title: string;
+    status: 'pending' | 'running' | 'waiting_approval' | 'done' | 'failed' | 'skipped';
+    detail?: string;
+  }>;
+  runPrompt?: string;
+  runLabel?: string;
+}
+
+export interface BusinessDetailCardSpec {
+  kind: 'detail';
+  title: string;
+  subtitle?: string;
+  status?: BusinessStatusBadge;
+  sections: Array<{
+    title?: string;
+    items: Array<{
+      label: string;
+      value: BusinessCellValue;
+      format?: BusinessColumnFormat;
+      tone?: BusinessBadgeTone;
+      currencySymbol?: string;
+    }>;
+  }>;
+  actions?: BusinessCardAction[];
+}
+
+export interface BusinessListCardSpec {
+  kind: 'list';
+  title: string;
+  subtitle?: string;
+  items: Array<{
+    id: string;
+    title: string;
+    subtitle?: string;
+    status?: BusinessStatusBadge;
+    tags?: string[];
+    meta?: Array<{ label: string; value: string | number }>;
+    detail?: string;
+    actions?: BusinessCardAction[];
+  }>;
+  searchable?: boolean;
+  filterByStatus?: boolean;
+  selectable?: boolean;
+  pageSize?: number;
+  batchActions?: BusinessTableBatchAction[];
+}
+
+export type BusinessCardSpec =
+  | BusinessKpiCardSpec
+  | BusinessTableCardSpec
+  | BusinessFormCardSpec
+  | BusinessPlaybookCardSpec
+  | BusinessDetailCardSpec
+  | BusinessListCardSpec;
+
+export type PluginPlaybookStepKind = 'action' | 'dataset' | 'llm' | 'approval';
+
+export interface PluginPlaybookStep {
+  id: string;
+  kind: PluginPlaybookStepKind;
+  title: string;
+  description?: string;
+  /** Referenced plugin service action name when kind === 'action' | 'dataset'. */
+  action?: string;
+  /** Optional default action parameters or template bindings. */
+  params?: Record<string, unknown>;
+  /** Optional prompt instruction when kind === 'llm'. */
+  promptTemplate?: string;
+  /** Whether human confirmation is required before executing this step. */
+  requiresApproval?: boolean;
+}
+
+export interface PluginPlaybookManifest {
+  id: string;
+  title: string;
+  summary?: string;
+  domain?: IbasePluginBusinessDomain;
+  tags?: string[];
+  steps: PluginPlaybookStep[];
+  defaultRunPrompt?: string;
 }
 
 declare global {

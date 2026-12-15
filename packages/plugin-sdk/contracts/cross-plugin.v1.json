@@ -1,0 +1,59 @@
+{
+  "$schema": "https://ibase.dev/schemas/cross-plugin-contract.v1.json",
+  "contractVersion": "1.0.0",
+  "specVersion": "3.1",
+  "description": "100% industry-neutral canonical cross-plugin signal topics, link keys, and capability naming examples for Ibase Spec v3.1.",
+  "standardLinkKeys": [
+    "sku_code",
+    "spu_code",
+    "barcode",
+    "order_no",
+    "ticket_no",
+    "contract_no",
+    "invoice_no",
+    "shop_id",
+    "warehouse_code",
+    "customer_code",
+    "supplier_code",
+    "user_email",
+    "employee_no",
+    "account_id",
+    "external_id",
+    "url"
+  ],
+  "signals": [
+    {
+      "topic": "records.item.created",
+      "label": "业务记录已创建",
+      "description": "当核心业务实体被创建时发射的轻量事实信号（payload <= 4 KiB，仅含标识、状态与摘要）。",
+      "objectType": "item",
+      "linkKeys": ["external_id"]
+    },
+    {
+      "topic": "records.item.status_changed",
+      "label": "业务记录状态变更",
+      "description": "当业务记录状态迁移时发射，可用于规则中心 Spec v3.1 事件定点触发（from_event）。",
+      "objectType": "item",
+      "linkKeys": ["external_id"]
+    },
+    {
+      "topic": "ops.threshold.breached",
+      "label": "指标越界事件",
+      "description": "当某个监控指标越过安全阈值时发射，供下游插件或规则中心触发联动处置。",
+      "objectType": "item",
+      "linkKeys": ["external_id"]
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "records.item.query",
+      "access": "read",
+      "description": "按标准连接键或筛选条件批量查询业务对象只读事实。"
+    },
+    {
+      "name": "records.item.update",
+      "access": "write",
+      "description": "受 PreauthorizedWriteGrant 或人工审批卡保护的幂等状态更新能力。"
+    }
+  ]
+}

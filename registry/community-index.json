@@ -115,7 +115,7 @@
       "forks": 503,
       "downloads": 275565,
       "updatedAt": "2026-12-09T09:12:15Z",
-      "upstreamDescription": "Excel MCP server: let AI (Claude, Cursor, Codex) create and edit Excel files with charts, PivotTables, slicers and formulas. No Excel required.",
+      "upstreamDescription": "Excel MCP server: let AI agents create and edit Excel files with charts, PivotTables, slicers and formulas. No Excel required.",
       "license": "MIT",
       "tag": "v2.4.0",
       "mcpTemplate": {
@@ -176,7 +176,7 @@
       "stars": 144,
       "forks": 13,
       "updatedAt": "2026-10-12T17:00:21Z",
-      "upstreamDescription": "自媒体视频发布前违规风险审核。检查画面/声音/文字/封面/评论/带货信息/资质/引流，输出 Pass→Blocker 五级风险报告。覆盖抖音/小红书/视频号/B站/快手+千川低质素材。Claude Code、codex、workbuddy、hermes  skill",
+      "upstreamDescription": "自媒体视频发布前违规风险审核。检查画面/声音/文字/封面/评论/带货信息/资质/引流，输出 Pass→Blocker 五级风险报告。覆盖抖音/小红书/视频号/B站/快手+千川低质素材。通用 Agent Skill",
       "license": "MIT",
       "tag": "main"
     },

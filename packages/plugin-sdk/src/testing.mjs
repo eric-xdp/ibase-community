@@ -1,5 +1,5 @@
 /**
- * @ibase/plugin-sdk/testing — 100% clientRoot-free Node 24 test harness for Ibase Spec v2.4 (v2.2+) plugins.
+ * @ibase/plugin-sdk/testing — 100% clientRoot-free Node 24 test harness for Ibase Spec v3.1 (compatible with v2.2+) plugins.
  *
  * Includes:
  * - In-memory Node 24 SQLite (`createMemorySqliteDb`)
@@ -8,11 +8,14 @@
  * - Built-in contract-enforced action invoker (`invokeActionWithContract`) checking `exposure`, `inputSchema`, and hard circuit break
  * - Model provider offline contract verifier (`assertModelProviderContract`)
  * - MCP manifest contract verifier (`assertMcpServerManifestContract`) & local HTTP mock server (`createMockMcpHttpServer`)
- * - Complete `createPluginServiceContext` with `traceId`, `requestId`, `log`, `connections.*`, `runtime.*`, and `remote.*` spies
+ * - Spec v3.1/v3.2 Rule Center contract verifier (`assertRuleCenterContract`), SOP Provider SPI verifier (`assertSopProviderContract`), & External Message Channel SPI verifier (`assertMessageChannelContract`)
+ * - Complete `createPluginServiceContext` with `dataset.*`, `messages.publish`, `runtime.rules.invalidateMetadata`, `traceId`, `log`, `connections.*`, `runtime.*`, and `remote.*` spies
  */
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  RULE_FACT_STATUSES,
   isHardCircuitBreakCode,
   validateActionParamsAgainstSchema,
 } from './runtime.mjs';
@@ -338,6 +341,11 @@ export async function createPluginServiceContext(options = {}) {
   const emittedSignals = [];
   const escalations = [];
   const inboxItems = [];
+  const publishedMessages = [];
+  const metadataInvalidations = [];
+  const datasets = new Map();
+  const datasetTagEpochs = new Map();
+  let datasetSeq = 0;
   const aiCalls = [];
   const notifications = [];
   const invalidatedWidgets = [];
@@ -368,6 +376,20 @@ export async function createPluginServiceContext(options = {}) {
     });
   };
 
+  const getTagEpoch = (connKey, tag) => datasetTagEpochs.get(`${connKey}::${tag}`) ?? 0;
+  const bumpTagEpoch = (connKey, tag) => {
+    const k = `${connKey}::${tag}`;
+    datasetTagEpochs.set(k, (datasetTagEpochs.get(k) ?? 0) + 1);
+  };
+  const isDatasetEntryFresh = (entry) => {
+    if (!entry) return false;
+    if (entry.expiresAtMs && Date.now() > entry.expiresAtMs) return false;
+    for (const [tag, savedEpoch] of Object.entries(entry.tagEpochs || {})) {
+      if (getTagEpoch(entry.connKey, tag) !== savedEpoch) return false;
+    }
+    return true;
+  };
+
   return {
     pluginId,
     connectionId,
@@ -382,6 +404,180 @@ export async function createPluginServiceContext(options = {}) {
       error: (message, fields) => pushLog('error', message, fields),
     },
     db,
+    dataset: {
+      async save(input = {}) {
+        const records = Array.isArray(input.records) ? input.records.map((r) => ({ ...r })) : [];
+        datasetSeq += 1;
+        const hash = crypto
+          .createHash('sha256')
+          .update(`${pluginId}:${datasetSeq}:${Date.now()}:${records.length}`)
+          .digest('hex');
+        const ref = `r_${hash}`;
+        const connKey = typeof input.connectionId === 'string' && input.connectionId.trim()
+          ? input.connectionId.trim()
+          : '__unscoped__';
+        const fields = Array.isArray(input.fields) && input.fields.length > 0
+          ? [...input.fields]
+          : (records[0] && isObj(records[0]) ? Object.keys(records[0]) : []);
+        const cacheTags = Array.isArray(input.cacheTags)
+          ? input.cacheTags.filter((t) => typeof t === 'string' && t.trim()).slice(0, 8)
+          : [];
+        const tagEpochs = {};
+        for (const tag of cacheTags) {
+          tagEpochs[tag] = getTagEpoch(connKey, tag);
+        }
+        if (cacheTags.length > 0) {
+          tagEpochs['*'] = getTagEpoch(connKey, '*');
+        }
+        const expiresAtMs = typeof input.expiresAt === 'number'
+          ? input.expiresAt
+          : (typeof input.expiresAt === 'string' && !Number.isNaN(Date.parse(input.expiresAt))
+              ? Date.parse(input.expiresAt)
+              : (typeof input.ttlMs === 'number' && input.ttlMs > 0 ? Date.now() + input.ttlMs : Date.now() + 600_000));
+        const meta = {
+          ref,
+          kind: 'dataset',
+          pluginId,
+          connectionId: connKey === '__unscoped__' ? undefined : connKey,
+          schemaId: input.schemaId,
+          fields,
+          recordCount: records.length,
+          queryKey: input.queryKey,
+          grainKey: input.grainKey,
+          cacheScope: input.cacheScope || 'session',
+          cacheTags,
+          coverage: input.coverage || 'all',
+          runKind: input.runKind || 'session',
+          expiresAt: new Date(expiresAtMs).toISOString(),
+          ...(input.summary ? { summary: input.summary } : {}),
+        };
+        datasets.set(ref, { meta, records, connKey, tagEpochs, expiresAtMs });
+        return meta;
+      },
+      async find(input = {}) {
+        const wantConn = typeof input.connectionId === 'string' && input.connectionId.trim()
+          ? input.connectionId.trim()
+          : undefined;
+        const requiredFields = Array.isArray(input.requiredFields) ? input.requiredFields : [];
+        const candidates = [...datasets.values()].reverse();
+        for (const entry of candidates) {
+          if (!isDatasetEntryFresh(entry)) continue;
+          if (wantConn && entry.connKey !== wantConn) continue;
+          if (input.cacheScope && entry.meta.cacheScope !== input.cacheScope) continue;
+          if (input.queryKey && entry.meta.queryKey !== input.queryKey) continue;
+          if (input.grainKey && entry.meta.grainKey !== input.grainKey) continue;
+          if (input.requireAllCoverage && entry.meta.coverage !== 'all') continue;
+          if (requiredFields.length > 0 && !requiredFields.every((f) => entry.meta.fields.includes(f))) continue;
+          return { ...entry.meta };
+        }
+        return null;
+      },
+      async read(input = {}) {
+        const entry = datasets.get(input.ref);
+        if (!entry || !isDatasetEntryFresh(entry)) {
+          throw new Error(`IBASE_DATASET_NOT_FOUND: ${String(input.ref || '')}`);
+        }
+        const cursor = Math.max(0, Math.floor(Number(input.cursor) || 0));
+        const limit = Math.max(1, Math.min(500, Math.floor(Number(input.limit) || 50)));
+        const slice = entry.records.slice(cursor, cursor + limit).map((row) => {
+          if (!Array.isArray(input.fields) || input.fields.length === 0) return { ...row };
+          const projected = {};
+          for (const f of input.fields) projected[f] = row[f];
+          return projected;
+        });
+        const nextCursor = cursor + slice.length < entry.records.length ? cursor + slice.length : null;
+        return {
+          ref: entry.meta.ref,
+          records: slice,
+          total: entry.records.length,
+          cursor,
+          nextCursor,
+          hasMore: nextCursor !== null,
+        };
+      },
+      async query(input = {}) {
+        const entry = datasets.get(input.ref);
+        if (!entry || !isDatasetEntryFresh(entry)) {
+          throw new Error(`IBASE_DATASET_NOT_FOUND: ${String(input.ref || '')}`);
+        }
+        let rows = entry.records.map((r) => ({ ...r }));
+        const limit = Math.max(1, Math.min(500, Math.floor(Number(input.limit) || rows.length || 50)));
+        const groupBy = Array.isArray(input.groupBy) ? input.groupBy : [];
+        const aggregations = Array.isArray(input.aggregations) ? input.aggregations : [];
+        if (groupBy.length > 0 || aggregations.length > 0) {
+          const buckets = new Map();
+          for (const row of rows) {
+            const keyParts = groupBy.map((g) => (Array.isArray(g) ? g.join('.') : String(g)));
+            const bucketKey = JSON.stringify(keyParts.map((k) => row[k] ?? null));
+            if (!buckets.has(bucketKey)) {
+              const seed = {};
+              for (const k of keyParts) seed[k] = row[k] ?? null;
+              buckets.set(bucketKey, { seed, items: [] });
+            }
+            buckets.get(bucketKey).items.push(row);
+          }
+          rows = [...buckets.values()].map(({ seed, items }) => {
+            const out = { ...seed };
+            for (const agg of aggregations) {
+              const as = agg.as;
+              if (!as) continue;
+              if (agg.op === 'count') {
+                out[as] = items.length;
+              } else if (agg.op === 'ratio') {
+                const numKey = Array.isArray(agg.numerator) ? agg.numerator.join('.') : agg.numerator;
+                const denKey = Array.isArray(agg.denominator) ? agg.denominator.join('.') : agg.denominator;
+                let num = 0; let den = 0; let hasNum = false; let hasDen = false;
+                for (const it of items) {
+                  const nv = toFiniteNumber(it[numKey]);
+                  const dv = toFiniteNumber(it[denKey]);
+                  if (nv !== null) { num += nv; hasNum = true; }
+                  if (dv !== null) { den += dv; hasDen = true; }
+                }
+                const scale = typeof agg.scale === 'number' && Number.isFinite(agg.scale) ? agg.scale : 1;
+                out[as] = hasNum && hasDen && den !== 0 ? (num / den) * scale : null;
+              } else {
+                const fk = Array.isArray(agg.field) ? agg.field.join('.') : agg.field;
+                const vals = items.map((it) => toFiniteNumber(it[fk])).filter((v) => v !== null);
+                if (vals.length === 0) out[as] = null;
+                else if (agg.op === 'sum') out[as] = vals.reduce((a, b) => a + b, 0);
+                else if (agg.op === 'avg') out[as] = vals.reduce((a, b) => a + b, 0) / vals.length;
+                else if (agg.op === 'min') out[as] = Math.min(...vals);
+                else if (agg.op === 'max') out[as] = Math.max(...vals);
+              }
+            }
+            return out;
+          });
+        }
+        return {
+          ref: entry.meta.ref,
+          records: rows.slice(0, limit),
+          totalMatched: rows.length,
+        };
+      },
+      async invalidate(input = {}) {
+        const connKey = typeof input?.connectionId === 'string' && input.connectionId.trim()
+          ? input.connectionId.trim()
+          : '__unscoped__';
+        const tags = Array.isArray(input?.tags)
+          ? input.tags.filter((t) => typeof t === 'string' && t.trim())
+          : [];
+        if (tags.length > 0) {
+          for (const tag of tags) {
+            bumpTagEpoch(connKey, tag);
+            if (connKey !== '__unscoped__') bumpTagEpoch('__unscoped__', tag);
+          }
+          return { invalidatedScopes: 0, invalidatedTags: tags.length };
+        }
+        let removed = 0;
+        for (const [ref, entry] of [...datasets.entries()]) {
+          if (connKey === '__unscoped__' || entry.connKey === connKey) {
+            datasets.delete(ref);
+            removed += 1;
+          }
+        }
+        return { invalidatedScopes: removed, invalidatedTags: 0 };
+      },
+    },
     storage: {
       async get(key) { return kv.has(key) ? kv.get(key) : undefined; },
       async set(key, value) { kv.set(key, value); },
@@ -501,6 +697,12 @@ export async function createPluginServiceContext(options = {}) {
           escalations.push(input);
           const effectiveMode = input?.mode === 'background' || input?.mode === 'background-run' ? 'background-run' : 'draft';
           return { accepted: true, coalesced: false, effectiveMode };
+        },
+      },
+      rules: {
+        async invalidateMetadata(reason) {
+          metadataInvalidations.push({ reason: reason ?? null, ts: new Date().toISOString() });
+          return { ok: true, checkedRules: 0, pausedRules: 0 };
         },
       },
       async audits() {
@@ -636,6 +838,13 @@ export async function createPluginServiceContext(options = {}) {
         async invoke() { return { ok: true }; },
       },
     },
+    messages: {
+      async publish(input) {
+        const id = `msg_${publishedMessages.length + 1}`;
+        publishedMessages.push({ id, ...input, publishedAt: new Date().toISOString() });
+        return { accepted: true, id };
+      },
+    },
     async notify(input) {
       notifications.push(input);
       return { accepted: true };
@@ -644,7 +853,25 @@ export async function createPluginServiceContext(options = {}) {
     async invalidateWidgets(ids) {
       invalidatedWidgets.push(ids);
     },
-    _spies: { kv, jobs, grants, emittedSignals, escalations, inboxItems, aiCalls, notifications, invalidatedWidgets, removedCookies, flushedCookies, exportedCookies, importedCookies, logs },
+    _spies: {
+      kv,
+      jobs,
+      grants,
+      emittedSignals,
+      escalations,
+      inboxItems,
+      publishedMessages,
+      metadataInvalidations,
+      datasets,
+      aiCalls,
+      notifications,
+      invalidatedWidgets,
+      removedCookies,
+      flushedCookies,
+      exportedCookies,
+      importedCookies,
+      logs,
+    },
   };
 }
 
@@ -1208,5 +1435,377 @@ export async function createMockMcpHttpServer(tools = [], opts = {}) {
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(() => resolve()));
     },
+  };
+}
+
+const VALID_RULE_FACT_STATUS_SET = new Set(RULE_FACT_STATUSES);
+
+/**
+ * Offline-verify a Spec v3 / v3.1 Rule Center L2/L3 plugin implementation:
+ * - Resolves `staticMetadata` or calls `metadataAction`
+ * - Ensures every referenced `selectorAction`, `fetchAction`, and `action` is exported
+ * - Probes the first `objectType` selector and `factSource` fetcher for valid envelope & `factStatus`
+ */
+export async function assertRuleCenterContract(service, manifest, opts = {}) {
+  assertCond(isObj(manifest) && isObj(manifest.automation) && isObj(manifest.automation.ruleCenter), 'assertRuleCenterContract: manifest.automation.ruleCenter is required');
+  const decl = manifest.automation.ruleCenter;
+  assertCond(decl.specVersion === 3, `assertRuleCenterContract: specVersion must be 3 (got ${String(decl.specVersion)})`);
+
+  const mod = service?.default ?? service;
+  assertCond(isObj(mod) && isObj(mod.actions), 'assertRuleCenterContract: service must export an actions map');
+  const ctx = opts.ctx || await createPluginServiceContext({ pluginId: opts.pluginId || manifest.id || 'rule-plugin' });
+
+  let metadata = decl.staticMetadata;
+  if (!metadata && typeof decl.metadataAction === 'string' && decl.metadataAction.trim()) {
+    const metaHandler = mod.actions[decl.metadataAction];
+    assertCond(typeof metaHandler === 'function', `assertRuleCenterContract: missing handler for metadataAction '${decl.metadataAction}'`);
+    const metaRes = await metaHandler({}, ctx);
+    assertCond(isObj(metaRes) && metaRes.ok === true && isObj(metaRes.data), 'assertRuleCenterContract: metadataAction must return ok envelope with metadata object');
+    metadata = metaRes.data;
+  }
+  assertCond(isObj(metadata), 'assertRuleCenterContract: unable to resolve RuleCenterPluginMetadata');
+  assertCond(metadata.schemaVersion === 3, `assertRuleCenterContract: metadata.schemaVersion must be 3 (got ${String(metadata.schemaVersion)})`);
+  assertCond(typeof metadata.revision === 'string' && metadata.revision.trim().length > 0, 'assertRuleCenterContract: metadata.revision must be a non-empty string');
+
+  const objectTypes = Array.isArray(metadata.objectTypes) ? metadata.objectTypes : [];
+  const factSources = Array.isArray(metadata.factSources) ? metadata.factSources : [];
+  const actions = Array.isArray(metadata.actions) ? metadata.actions : [];
+
+  for (const ot of objectTypes) {
+    assertCond(typeof mod.actions[ot.selectorAction] === 'function', `assertRuleCenterContract: missing selectorAction handler '${ot.selectorAction}'`);
+  }
+  for (const fs of factSources) {
+    assertCond(typeof mod.actions[fs.fetchAction] === 'function', `assertRuleCenterContract: missing fetchAction handler '${fs.fetchAction}'`);
+  }
+  for (const act of actions) {
+    assertCond(typeof mod.actions[act.action] === 'function', `assertRuleCenterContract: missing rule action handler '${act.action}'`);
+  }
+
+  let sampleObjects = [];
+  if (opts.probeRuntime !== false && objectTypes.length > 0) {
+    const firstOt = objectTypes[0];
+    const selRes = await mod.actions[firstOt.selectorAction]({ objectType: firstOt.id, page: 1, pageSize: 5 }, ctx);
+    assertCond(isObj(selRes) && selRes.ok === true && isObj(selRes.data), `assertRuleCenterContract: selectorAction '${firstOt.selectorAction}' must return ok envelope`);
+    assertCond(Array.isArray(selRes.data.items), `assertRuleCenterContract: selectorAction '${firstOt.selectorAction}' data.items must be an array`);
+    sampleObjects = selRes.data.items;
+  }
+
+  let sampleFacts = null;
+  if (opts.probeRuntime !== false && factSources.length > 0) {
+    const firstFs = factSources[0];
+    const firstWindow = Array.isArray(firstFs.windows) && firstFs.windows[0] ? firstFs.windows[0] : { id: 'snapshot' };
+    const metricIds = (Array.isArray(firstFs.metrics) ? firstFs.metrics : []).slice(0, 4).map((m) => m.id);
+    const targets = firstFs.bindMode === 'by_object'
+      ? sampleObjects.slice(0, 3).map((item, idx) => ({
+          objectKey: item?.ref ? `${item.ref.pluginId}:${item.ref.objectType}:${item.ref.objectId}` : `sample-${idx}`,
+          ref: item?.ref || { pluginId: manifest.id || 'rule-plugin', objectType: firstFs.acceptsObjectTypes?.[0] || 'item', objectId: `sample-${idx}`, label: `Sample ${idx}` },
+        }))
+      : undefined;
+    const fetchRes = await mod.actions[firstFs.fetchAction]({
+      ruleId: 'contract-test-rule',
+      runId: 'contract-test-run',
+      factSourceId: firstFs.id,
+      window: { id: firstWindow.id },
+      metricIds,
+      ...(targets ? { targets } : {}),
+    }, ctx);
+    assertCond(isObj(fetchRes) && fetchRes.ok === true && isObj(fetchRes.data), `assertRuleCenterContract: fetchAction '${firstFs.fetchAction}' must return ok envelope`);
+    assertCond(VALID_RULE_FACT_STATUS_SET.has(fetchRes.data.factStatus), `assertRuleCenterContract: invalid factStatus '${String(fetchRes.data.factStatus)}'`);
+    sampleFacts = fetchRes.data;
+  }
+
+  return {
+    revision: metadata.revision,
+    objectTypeCount: objectTypes.length,
+    factSourceCount: factSources.length,
+    actionCount: actions.length,
+    sampleObjects,
+    sampleFacts,
+  };
+}
+
+/**
+ * Offline-verify a Spec v3.1 External Message Channel SPI (`contributes.messageChannels[]`):
+ * - Checks `listEndpointsAction`, `deliverAction`, and optional `updateDeliveryAction`
+ * - Invokes `listEndpointsAction` and validates endpoint shape
+ * - Optionally probes `deliverAction` when at least one endpoint is returned (or `opts.endpointId` is passed)
+ */
+export async function assertMessageChannelContract(service, channelDecl, opts = {}) {
+  assertCond(isObj(channelDecl), 'assertMessageChannelContract: channelDecl must be an object');
+  assertCond(typeof channelDecl.id === 'string' && CONTRACT_NAMESPACE_RE.test(channelDecl.id), `assertMessageChannelContract: invalid channelDecl.id '${String(channelDecl.id)}'`);
+  assertCond(typeof channelDecl.listEndpointsAction === 'string' && channelDecl.listEndpointsAction.trim().length > 0, 'assertMessageChannelContract: missing listEndpointsAction');
+  assertCond(typeof channelDecl.deliverAction === 'string' && channelDecl.deliverAction.trim().length > 0, 'assertMessageChannelContract: missing deliverAction');
+
+  const mod = service?.default ?? service;
+  assertCond(isObj(mod) && isObj(mod.actions), 'assertMessageChannelContract: service must export an actions map');
+  const listHandler = mod.actions[channelDecl.listEndpointsAction];
+  const deliverHandler = mod.actions[channelDecl.deliverAction];
+  assertCond(typeof listHandler === 'function', `assertMessageChannelContract: missing handler '${channelDecl.listEndpointsAction}'`);
+  assertCond(typeof deliverHandler === 'function', `assertMessageChannelContract: missing handler '${channelDecl.deliverAction}'`);
+  if (channelDecl.updateDeliveryAction !== undefined) {
+    assertCond(typeof mod.actions[channelDecl.updateDeliveryAction] === 'function', `assertMessageChannelContract: missing handler '${channelDecl.updateDeliveryAction}'`);
+  }
+
+  const ctx = opts.ctx || await createPluginServiceContext({ pluginId: opts.pluginId || channelDecl.id });
+  const listRes = await listHandler({ channelId: channelDecl.id }, ctx);
+  assertCond(isObj(listRes) && listRes.ok === true && isObj(listRes.data), 'assertMessageChannelContract: listEndpointsAction must return ok envelope with data');
+  assertCond(Array.isArray(listRes.data.endpoints), 'assertMessageChannelContract: data.endpoints must be an array');
+  for (let i = 0; i < listRes.data.endpoints.length; i += 1) {
+    const ep = listRes.data.endpoints[i];
+    assertCond(isObj(ep) && typeof ep.endpointId === 'string' && ep.endpointId.trim().length > 0, `assertMessageChannelContract: endpoints[${i}].endpointId must be a non-empty string`);
+    assertCond(typeof ep.label === 'string' && ep.label.trim().length > 0, `assertMessageChannelContract: endpoints[${i}].label must be a non-empty string`);
+    assertCond(typeof ep.online === 'boolean', `assertMessageChannelContract: endpoints[${i}].online must be boolean`);
+    assertCond(Array.isArray(ep.capabilities), `assertMessageChannelContract: endpoints[${i}].capabilities must be an array`);
+  }
+
+  let deliveryResult = null;
+  const targetEndpointId = opts.endpointId || listRes.data.endpoints[0]?.endpointId;
+  if (opts.probeDeliver !== false && targetEndpointId) {
+    const deliverRes = await deliverHandler({
+      deliveryId: 'contract-delivery-1',
+      endpointId: targetEndpointId,
+      message: {
+        id: 'contract-msg-1',
+        category: 'rule',
+        kind: 'notice',
+        level: 'info',
+        title: 'Contract Test Message',
+        summary: 'Verifying messageChannels SPI delivery contract',
+        createdAt: Date.now(),
+      },
+    }, ctx);
+    assertCond(isObj(deliverRes) && deliverRes.ok === true && isObj(deliverRes.data), 'assertMessageChannelContract: deliverAction must return ok envelope with data');
+    assertCond(typeof deliverRes.data.ok === 'boolean', 'assertMessageChannelContract: deliverAction data.ok must be boolean');
+    deliveryResult = deliverRes.data;
+  }
+
+  return {
+    endpoints: listRes.data.endpoints,
+    deliveryResult,
+  };
+}
+
+const CONTRACT_SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const CONTRACT_RULE_SAFE_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
+const CONTRACT_RULE_ACTION_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const ALLOWED_SOP_PROVIDER_FIELDS = new Set(['listAction', 'getAction', 'publishAction', 'checkUpdatesAction']);
+const VALID_SOP_TASK_ROLES = new Set(['producer', 'observer']);
+const VALID_RULE_DELTA_MODES = new Set(['current', 'delta_since_last', 'newly_entered', 'delta_since_last_action']);
+const VALID_RULE_INITIAL_BASELINES = new Set(['allow', 'wait']);
+
+function assertValidSopTemplateSpec(spec, label) {
+  assertCond(isObj(spec), `${label}: SopTemplateSpec must be a plain object`);
+  assertCond(spec.schemaVersion === 1, `${label}: schemaVersion must be 1 (got ${String(spec.schemaVersion)})`);
+  assertCond(
+    typeof spec.id === 'string' && CONTRACT_RULE_SAFE_ID_RE.test(spec.id),
+    `${label}: invalid template id '${String(spec.id)}'`,
+  );
+  assertCond(
+    typeof spec.version === 'string' && CONTRACT_SEMVER_RE.test(spec.version),
+    `${label}: invalid SemVer version '${String(spec.version)}'`,
+  );
+  assertCond(
+    typeof spec.title === 'string' && spec.title.trim().length > 0 && !CONTRACT_CTRL_OR_BIDI_RE.test(spec.title),
+    `${label}: title must be a clean non-empty string`,
+  );
+  assertCond(
+    Array.isArray(spec.rules) && spec.rules.length >= 1 && spec.rules.length <= 32,
+    `${label}: rules must be a non-empty array (1..32 items)`,
+  );
+  const seenRuleIds = new Set();
+  for (let i = 0; i < spec.rules.length; i += 1) {
+    const r = spec.rules[i];
+    const rLabel = `${label}.rules[${i}]`;
+    assertCond(isObj(r), `${rLabel} must be a plain object`);
+    assertCond(typeof r.id === 'string' && CONTRACT_RULE_SAFE_ID_RE.test(r.id), `${rLabel}.id is invalid`);
+    assertCond(!seenRuleIds.has(r.id), `${label}: duplicate rule id '${r.id}'`);
+    seenRuleIds.add(r.id);
+    assertCond(typeof r.title === 'string' && r.title.trim().length > 0, `${rLabel}.title must be a non-empty string`);
+    assertCond(Array.isArray(r.actions) && r.actions.length >= 1, `${rLabel}.actions must be a non-empty array`);
+    for (let a = 0; a < r.actions.length; a += 1) {
+      assertCond(isObj(r.actions[a]), `${rLabel}.actions[${a}] must be a plain object`);
+    }
+    if (r.conditionProgramV3 !== undefined) {
+      const prog = r.conditionProgramV3;
+      assertCond(isObj(prog), `${rLabel}.conditionProgramV3 must be a plain object`);
+      assertCond(prog.groupLogic === 'AND' || prog.groupLogic === 'OR', `${rLabel}.conditionProgramV3.groupLogic must be 'AND' or 'OR'`);
+      assertCond(Array.isArray(prog.groups) && prog.groups.length >= 1 && prog.groups.length <= 3, `${rLabel}.conditionProgramV3.groups must have 1..3 groups`);
+      for (const grp of prog.groups) {
+        assertCond(isObj(grp) && Array.isArray(grp.children) && grp.children.length >= 1 && grp.children.length <= 5, `${rLabel}.conditionProgramV3 group children must have 1..5 items`);
+        for (const leaf of grp.children) {
+          assertCond(isObj(leaf) && leaf.kind === 'compare_v3', `${rLabel}.conditionProgramV3 leaf kind must be 'compare_v3'`);
+          assertCond(isObj(leaf.lhs) && typeof leaf.lhs.pluginId === 'string' && typeof leaf.lhs.factSourceId === 'string' && typeof leaf.lhs.metricId === 'string', `${rLabel}.conditionProgramV3 leaf.lhs must be a valid RuleFactOperand`);
+          assertCond(isObj(leaf.rhs) && (leaf.rhs.mode === 'FIXED' || leaf.rhs.mode === 'FACT'), `${rLabel}.conditionProgramV3 leaf.rhs.mode must be 'FIXED' or 'FACT'`);
+          if (leaf.rhs.mode === 'FIXED') {
+            for (const k of Object.keys(leaf.rhs)) {
+              assertCond(k === 'mode' || k === 'value', `${rLabel}.conditionProgramV3 leaf.rhs unknown field '${k}' for mode FIXED`);
+            }
+            assertCond(leaf.rhs.value !== undefined, `${rLabel}.conditionProgramV3 leaf.rhs.value is required for mode FIXED`);
+          } else {
+            for (const k of Object.keys(leaf.rhs)) {
+              assertCond(k === 'mode' || k === 'operand' || k === 'multiplierPct', `${rLabel}.conditionProgramV3 leaf.rhs unknown field '${k}' for mode FACT (wrap pluginId/factSourceId/window/metricId inside rhs.operand)`);
+            }
+            assertCond(
+              isObj(leaf.rhs.operand)
+                && typeof leaf.rhs.operand.pluginId === 'string'
+                && typeof leaf.rhs.operand.factSourceId === 'string'
+                && typeof leaf.rhs.operand.metricId === 'string',
+              `${rLabel}.conditionProgramV3 leaf.rhs.operand must be a valid RuleFactOperand`,
+            );
+            if (leaf.rhs.multiplierPct !== undefined) {
+              assertCond(
+                typeof leaf.rhs.multiplierPct === 'number'
+                  && Number.isFinite(leaf.rhs.multiplierPct)
+                  && leaf.rhs.multiplierPct >= 0.01
+                  && leaf.rhs.multiplierPct <= 100_000,
+                `${rLabel}.conditionProgramV3 leaf.rhs.multiplierPct must be in 0.01..100000`,
+              );
+            }
+          }
+          if (leaf.deltaMode !== undefined) {
+            assertCond(VALID_RULE_DELTA_MODES.has(leaf.deltaMode), `${rLabel}.conditionProgramV3 invalid deltaMode '${String(leaf.deltaMode)}'`);
+          }
+          if (leaf.initialBaseline !== undefined) {
+            assertCond(VALID_RULE_INITIAL_BASELINES.has(leaf.initialBaseline), `${rLabel}.conditionProgramV3 invalid initialBaseline '${String(leaf.initialBaseline)}'`);
+          }
+        }
+      }
+    }
+  }
+  if (spec.tasks !== undefined) {
+    assertCond(Array.isArray(spec.tasks) && spec.tasks.length <= 16, `${label}: tasks must be an array (at most 16 items)`);
+    const seenTaskIds = new Set();
+    for (let i = 0; i < spec.tasks.length; i += 1) {
+      const t = spec.tasks[i];
+      const tLabel = `${label}.tasks[${i}]`;
+      assertCond(isObj(t), `${tLabel} must be a plain object`);
+      assertCond(typeof t.id === 'string' && CONTRACT_RULE_SAFE_ID_RE.test(t.id), `${tLabel}.id is invalid`);
+      assertCond(!seenTaskIds.has(t.id), `${label}: duplicate task id '${t.id}'`);
+      seenTaskIds.add(t.id);
+      assertCond(typeof t.title === 'string' && t.title.trim().length > 0, `${tLabel}.title must be a non-empty string`);
+      assertCond(VALID_SOP_TASK_ROLES.has(t.role), `${tLabel}.role must be 'producer' or 'observer' (got '${String(t.role)}')`);
+      assertCond(typeof t.promptTemplate === 'string' && t.promptTemplate.trim().length > 0, `${tLabel}.promptTemplate must be a non-empty string`);
+    }
+  }
+}
+
+/**
+ * Offline-verify a Spec v3.2 SOP Provider SPI (`automation.ruleCenter.sopProvider`):
+ * - Always validates manifest `sopProvider` declaration & `service.actions` sideEffect/exposure invariants
+ *   (`listAction`, `getAction`, and optional `checkUpdatesAction` MUST be declared read-only non-ui-only actions;
+ *   optional `publishAction` MUST be a declared non-ui-only action).
+ * - When `handlers` (an action map or plugin service module) is passed, invokes `listAction` and `getAction`
+ *   and asserts valid `PluginControlResult` envelopes and `SopTemplateSpec` schema compliance.
+ */
+export async function assertSopProviderContract(manifest, handlers, opts = {}) {
+  assertCond(isObj(manifest), 'assertSopProviderContract: manifest must be a plain object');
+  const rc = manifest?.automation?.ruleCenter;
+  assertCond(isObj(rc) && isObj(rc.sopProvider), 'assertSopProviderContract: manifest.automation.ruleCenter.sopProvider is required');
+  const sopProvider = rc.sopProvider;
+  for (const key of Object.keys(sopProvider)) {
+    assertCond(ALLOWED_SOP_PROVIDER_FIELDS.has(key), `assertSopProviderContract: invalid sopProvider field '${key}'`);
+  }
+
+  const actionsDecl = manifest?.service?.actions;
+  assertCond(Array.isArray(actionsDecl) && actionsDecl.length > 0, 'assertSopProviderContract: manifest.service.actions must declare provider actions');
+  const actionMap = new Map();
+  for (const a of actionsDecl) {
+    if (isObj(a) && typeof a.name === 'string') actionMap.set(a.name, a);
+  }
+
+  const assertProviderAction = (actionName, fieldName, { requireReadOnly = false } = {}) => {
+    assertCond(
+      typeof actionName === 'string' && CONTRACT_RULE_ACTION_NAME_RE.test(actionName.trim()),
+      `assertSopProviderContract: invalid sopProvider.${fieldName}: ${String(actionName)}`,
+    );
+    const trimmed = actionName.trim();
+    const decl = actionMap.get(trimmed);
+    assertCond(Boolean(decl), `assertSopProviderContract: sopProvider.${fieldName} references undeclared action '${trimmed}'`);
+    assertCond(decl.exposure !== 'ui-only', `assertSopProviderContract: sopProvider.${fieldName} cannot reference ui-only action '${trimmed}'`);
+    if (requireReadOnly) {
+      assertCond(
+        decl.sideEffect === 'read',
+        `assertSopProviderContract: sopProvider.${fieldName} must reference a read-only action (got '${decl.sideEffect}' on '${trimmed}')`,
+      );
+    }
+    return trimmed;
+  };
+
+  const listAction = assertProviderAction(sopProvider.listAction, 'listAction', { requireReadOnly: true });
+  const getAction = assertProviderAction(sopProvider.getAction, 'getAction', { requireReadOnly: true });
+  const checkUpdatesAction = sopProvider.checkUpdatesAction !== undefined
+    ? assertProviderAction(sopProvider.checkUpdatesAction, 'checkUpdatesAction', { requireReadOnly: true })
+    : undefined;
+  const publishAction = sopProvider.publishAction !== undefined
+    ? assertProviderAction(sopProvider.publishAction, 'publishAction', { requireReadOnly: false })
+    : undefined;
+
+  if (handlers === undefined || handlers === null) {
+    return {
+      sopProvider: {
+        listAction,
+        getAction,
+        ...(publishAction ? { publishAction } : {}),
+        ...(checkUpdatesAction ? { checkUpdatesAction } : {}),
+      },
+      templates: null,
+      sampleTemplate: null,
+    };
+  }
+
+  const rawMod = handlers?.default ?? handlers;
+  const actionHandlers = isObj(rawMod?.actions) ? rawMod.actions : rawMod;
+  assertCond(isObj(actionHandlers), 'assertSopProviderContract: handlers must be an action map or plugin service module');
+
+  const listHandler = actionHandlers[listAction];
+  const getHandler = actionHandlers[getAction];
+  assertCond(typeof listHandler === 'function', `assertSopProviderContract: missing handler for listAction '${listAction}'`);
+  assertCond(typeof getHandler === 'function', `assertSopProviderContract: missing handler for getAction '${getAction}'`);
+  if (checkUpdatesAction !== undefined) {
+    assertCond(typeof actionHandlers[checkUpdatesAction] === 'function', `assertSopProviderContract: missing handler for checkUpdatesAction '${checkUpdatesAction}'`);
+  }
+  if (publishAction !== undefined) {
+    assertCond(typeof actionHandlers[publishAction] === 'function', `assertSopProviderContract: missing handler for publishAction '${publishAction}'`);
+  }
+
+  const ctx = opts.ctx || await createPluginServiceContext({ pluginId: opts.pluginId || manifest.id || 'sop-plugin' });
+
+  // 1. Invoke listAction
+  const listRes = await listHandler({}, ctx);
+  assertCond(isObj(listRes) && listRes.ok === true && isObj(listRes.data), `assertSopProviderContract: listAction '${listAction}' must return ok envelope with data object`);
+  const templates = Array.isArray(listRes.data.templates)
+    ? listRes.data.templates
+    : (Array.isArray(listRes.data.items) ? listRes.data.items : null);
+  assertCond(Array.isArray(templates), `assertSopProviderContract: listAction '${listAction}' data.templates (or data.items) must be an array`);
+  for (let i = 0; i < templates.length; i += 1) {
+    const item = templates[i];
+    assertCond(isObj(item), `assertSopProviderContract: templates[${i}] must be an object`);
+    assertCond(typeof item.id === 'string' && CONTRACT_RULE_SAFE_ID_RE.test(item.id), `assertSopProviderContract: templates[${i}].id is invalid`);
+    assertCond(typeof item.version === 'string' && CONTRACT_SEMVER_RE.test(item.version), `assertSopProviderContract: templates[${i}].version must be valid SemVer`);
+    assertCond(typeof item.title === 'string' && item.title.trim().length > 0, `assertSopProviderContract: templates[${i}].title must be a non-empty string`);
+  }
+
+  // 2. Invoke getAction when a template is available (or opts.templateId is provided)
+  let sampleTemplate = null;
+  const targetId = opts.templateId || templates[0]?.id;
+  const targetVersion = opts.templateVersion || templates[0]?.version;
+  if (targetId) {
+    const getRes = await getHandler({ id: targetId, ...(targetVersion ? { version: targetVersion } : {}) }, ctx);
+    assertCond(isObj(getRes) && getRes.ok === true && isObj(getRes.data), `assertSopProviderContract: getAction '${getAction}' must return ok envelope with data object`);
+    const spec = isObj(getRes.data.template) ? getRes.data.template : getRes.data;
+    assertValidSopTemplateSpec(spec, `assertSopProviderContract(${getAction})`);
+    assertCond(spec.id === targetId, `assertSopProviderContract: getAction returned template id '${spec.id}', expected '${targetId}'`);
+    sampleTemplate = spec;
+  }
+
+  return {
+    sopProvider: {
+      listAction,
+      getAction,
+      ...(publishAction ? { publishAction } : {}),
+      ...(checkUpdatesAction ? { checkUpdatesAction } : {}),
+    },
+    templates,
+    sampleTemplate,
   };
 }

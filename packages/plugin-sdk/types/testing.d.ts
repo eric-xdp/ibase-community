@@ -11,6 +11,7 @@ import type {
   PluginExportedCookieItem,
   PluginInboxItem,
   PluginMcpServerContribution,
+  PluginMessageChannelContribution,
   PluginModelProviderContribution,
   PluginModelProviderCredentialsResponse,
   PluginModelProviderModelsResponse,
@@ -34,6 +35,9 @@ export interface PluginTestSpies {
   emittedSignals: Array<Record<string, unknown>>;
   escalations: Array<Record<string, unknown>>;
   inboxItems: PluginInboxItem[];
+  publishedMessages: Array<Record<string, unknown>>;
+  metadataInvalidations: Array<{ reason: string | null; ts: string }>;
+  datasets: Map<string, { meta: Record<string, unknown>; records: Record<string, unknown>[] }>;
   notifications: Array<Record<string, unknown>>;
   invalidatedWidgets: Array<string[] | undefined>;
   removedCookies: Array<Record<string, unknown>>;
@@ -165,3 +169,36 @@ export declare function createMockMcpHttpServer(
   tools?: MockMcpToolDefinition[],
   opts?: MockMcpHttpServerOptions,
 ): Promise<MockMcpHttpServerHandle>;
+
+export interface AssertRuleCenterContractResult {
+  revision: string;
+  objectTypeCount: number;
+  factSourceCount: number;
+  actionCount: number;
+  sampleObjects: Array<Record<string, unknown>>;
+  sampleFacts: Record<string, unknown> | null;
+}
+
+export declare function assertRuleCenterContract(
+  service: PluginServiceModule | { default?: PluginServiceModule },
+  manifest: Pick<IbasePluginManifestV2, 'id' | 'automation'>,
+  opts?: { ctx?: PluginServiceContext; pluginId?: string; probeRuntime?: boolean },
+): Promise<AssertRuleCenterContractResult>;
+
+export interface AssertMessageChannelContractResult {
+  endpoints: Array<{
+    endpointId: string;
+    label: string;
+    channelTag?: string;
+    online: boolean;
+    boundTargetsCount?: number;
+    capabilities: string[];
+  }>;
+  deliveryResult: Record<string, unknown> | null;
+}
+
+export declare function assertMessageChannelContract(
+  service: PluginServiceModule | { default?: PluginServiceModule },
+  channelDecl: PluginMessageChannelContribution,
+  opts?: { ctx?: PluginServiceContext; pluginId?: string; endpointId?: string; probeDeliver?: boolean },
+): Promise<AssertMessageChannelContractResult>;

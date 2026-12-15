@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ibase.dev/schemas/plugin.v2.4.schema.json",
-  "title": "Ibase Business Plugin Manifest (Spec v2.4)",
-  "description": "Declarative manifest schema for Ibase L1 business plugins (plugin.json, Spec v2.4 / compatible with v2.2+).",
+  "$id": "https://ibase.dev/schemas/plugin.v3.1.schema.json",
+  "title": "Ibase Business Plugin Manifest (Spec v3.1)",
+  "description": "Declarative manifest schema for Ibase business plugins (plugin.json, Spec v3.1: Rule Center L1-L3, Dataset Cache/Tag-Epoch, MessageHub & External Channel SPI, MCP Federation; backward-compatible with v2.2-v2.5).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -240,6 +240,19 @@
                 "type": "string",
                 "enum": ["read", "write"]
               },
+              "riskLevel": {
+                "type": "string",
+                "enum": ["low", "medium", "high"],
+                "description": "Optional action risk level (default 'medium'; 'high' write actions are protected by the high-risk guardrail and cannot be session-remembered)."
+              },
+              "approvalFields": {
+                "type": "array",
+                "maxItems": 8,
+                "description": "Optional Spec v3.2.3+ human-readable parameter declarations for write approval confirmation views (only allowed when sideEffect === 'write').",
+                "items": {
+                  "$ref": "#/$defs/actionApprovalField"
+                }
+              },
               "exposure": {
                 "type": "string",
                 "enum": ["agent", "ui-only"],
@@ -271,6 +284,35 @@
                 "type": "integer",
                 "minimum": 5000,
                 "maximum": 300000
+              },
+              "cacheTtlMs": {
+                "oneOf": [
+                  { "const": 0 },
+                  { "type": "integer", "minimum": 10000, "maximum": 604800000 }
+                ],
+                "description": "Optional cache TTL in ms for large result / dataset reuse; 0 disables cross-query reuse."
+              },
+              "cacheScope": {
+                "type": "string",
+                "enum": ["session", "connection"],
+                "description": "Optional cache sharing scope: 'session' (isolated) or 'connection' (shared across rules, chat, and subagents)."
+              },
+              "cacheTags": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,47}$" }
+              },
+              "invalidatesTags": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    { "const": "*" },
+                    { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,47}$" }
+                  ]
+                }
               },
               "inputSchema": {
                 "type": "object",
@@ -364,14 +406,97 @@
                 }
               },
               "action": {
-                "type": "object",
-                "required": ["type"],
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": ["openPage", "openDockTab", "openBrowserUrl", "prefillPrompt", "invokeOperation", "openSettings"]
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "pageId"],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": ["openPage", "openDockTab"]
+                      },
+                      "pageId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+                      },
+                      "params": {
+                        "type": "object",
+                        "maxProperties": 16,
+                        "propertyNames": {
+                          "pattern": "^[a-zA-Z0-9._-]{1,64}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "url"],
+                    "properties": {
+                      "type": { "const": "openBrowserUrl" },
+                      "url": {
+                        "type": "string",
+                        "pattern": "^https://",
+                        "maxLength": 2048
+                      },
+                      "connectorId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "template"],
+                    "properties": {
+                      "type": { "const": "prefillPrompt" },
+                      "template": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "action"],
+                    "properties": {
+                      "type": { "const": "invokeOperation" },
+                      "action": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+                      },
+                      "params": {
+                        "type": "object",
+                        "maxProperties": 32
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type"],
+                    "properties": {
+                      "type": { "const": "openSettings" },
+                      "section": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }
@@ -448,6 +573,192 @@
               "maxItems": 32,
               "uniqueItems": true,
               "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$" }
+            }
+          }
+        },
+        "monitors": {
+          "type": "array",
+          "deprecated": true,
+          "maxItems": 32,
+          "description": "[Deprecated since Spec v3] Legacy v2.5 declarative monitor sources; kept for backward compatibility. New plugins SHOULD use automation.ruleCenter instead.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "action", "metrics"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "action": { "$ref": "#/$defs/ruleCenterActionName" },
+              "objectType": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,64}$" },
+              "targetParamKey": { "type": "string", "pattern": "^[a-zA-Z0-9_$-]{1,64}$" },
+              "paramSources": {
+                "type": "object",
+                "maxProperties": 12,
+                "propertyNames": { "pattern": "^[a-zA-Z0-9_$-]{1,64}$" },
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["action"],
+                  "properties": {
+                    "action": { "$ref": "#/$defs/ruleCenterActionName" },
+                    "itemsPath": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "valueField": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "labelField": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "summaryField": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "objectType": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,64}$" }
+                  }
+                }
+              },
+              "metrics": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "label", "valueType"],
+                  "properties": {
+                    "path": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                    "valueType": { "$ref": "#/$defs/ruleCenterMetricValueType" },
+                    "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+                    "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+                    "defaultOp": { "$ref": "#/$defs/ruleCenterCompareOp" },
+                    "defaultValue": { "type": ["number", "boolean", "string"] },
+                    "minimum": { "type": "number" },
+                    "exclusiveMinimum": { "type": "number" },
+                    "maximum": { "type": "number" },
+                    "exclusiveMaximum": { "type": "number" },
+                    "enumValues": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "items": { "type": ["string", "number", "boolean"] }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "templates": {
+          "type": "array",
+          "deprecated": true,
+          "maxItems": 16,
+          "description": "[Deprecated since Spec v3] Legacy v2.5 rule templates referencing monitors[]; kept for backward compatibility. New plugins SHOULD use automation.ruleCenter.staticMetadata.presets instead.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "monitorId"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "monitorId": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "defaultSchedule": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["mode", "expression"],
+                    "properties": {
+                      "mode": { "const": "cron" },
+                      "expression": { "type": "string", "minLength": 1, "maxLength": 120 }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["mode", "intervalMinutes"],
+                    "properties": {
+                      "mode": { "const": "interval_window" },
+                      "intervalMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 }
+                    }
+                  }
+                ]
+              },
+              "defaultParams": { "type": "object" },
+              "defaultCondition": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["metricPath", "op", "value"],
+                "properties": {
+                  "metricPath": { "type": "string", "minLength": 1, "maxLength": 128 },
+                  "op": { "$ref": "#/$defs/ruleCenterCompareOp" },
+                  "value": {
+                    "oneOf": [
+                      { "type": ["number", "boolean", "string"] },
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": { "type": ["number", "boolean", "string"] }
+                      }
+                    ]
+                  }
+                }
+              },
+              "defaultActionSummary": { "type": "string", "minLength": 1, "maxLength": 240 }
+            }
+          }
+        },
+        "ruleCenter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["specVersion"],
+          "anyOf": [
+            { "required": ["staticMetadata"] },
+            { "required": ["metadataAction"] }
+          ],
+          "description": "Spec v3 Rule Center 4-building-block metadata and optional L3 multi-device coordination hooks.",
+          "properties": {
+            "specVersion": {
+              "type": "integer",
+              "const": 3,
+              "description": "Rule Center specification version (must be 3)."
+            },
+            "staticMetadata": {
+              "$ref": "#/$defs/ruleCenterMetadata",
+              "description": "Static inline 4-building-block metadata (objectTypes, factSources, actions, presets)."
+            },
+            "metadataAction": {
+              "$ref": "#/$defs/ruleCenterActionName",
+              "description": "Declared read-only non-ui-only service action returning dynamic RuleCenterPluginMetadata."
+            },
+            "metadataTtlSec": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 86400,
+              "default": 300,
+              "description": "In-memory cache TTL in seconds for dynamic metadata (30..86400, default 300)."
+            },
+            "coordination": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Optional L3 cloud multi-device coordination hooks (all actions must be declared in service.actions and non-ui-only).",
+              "properties": {
+                "verifyRunAction": {
+                  "$ref": "#/$defs/ruleCenterActionName",
+                  "description": "Lightweight pre-run CAS verification action (must declare sideEffect: 'read')."
+                },
+                "reportRunAction": {
+                  "$ref": "#/$defs/ruleCenterActionName",
+                  "description": "Batch run report upload action invoked asynchronously by host Outbox."
+                },
+                "syncRuleAction": {
+                  "$ref": "#/$defs/ruleCenterActionName",
+                  "description": "Optional rule and target binding cloud sync action."
+                },
+                "transferOwnerAction": {
+                  "$ref": "#/$defs/ruleCenterActionName",
+                  "description": "Optional owner runtime_key migration action."
+                }
+              }
+            },
+            "sopProvider": {
+              "$ref": "#/$defs/sopProvider",
+              "description": "Optional Spec v3.2 pluggable SOP asset provider SPI hooks declared in service.actions."
             }
           }
         }
@@ -670,6 +981,84 @@
               }
             ]
           }
+        },
+        "messageChannels": {
+          "type": "array",
+          "maxItems": 4,
+          "description": "External message delivery channels contributed by this plugin (Spec v2.5 MessageHub SPI, up to 4 items).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "listEndpointsAction", "deliverAction"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Stable message channel identifier unique (case-insensitive) within this plugin."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "Human-readable display name for this message channel."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional concise description for this message channel."
+              },
+              "listEndpointsAction": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Declared service action returning available delivery endpoints."
+              },
+              "deliverAction": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Declared service action receiving routed messages for external delivery."
+              },
+              "updateDeliveryAction": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Optional declared service action to update previously delivered cards/messages in place."
+              }
+            }
+          }
+        },
+        "messageTopics": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "Optional message topics published by this plugin for MessageHub classification and routing (up to 32 items).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Stable topic identifier unique within this plugin."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "Human-readable topic title."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional concise description for this topic."
+              },
+              "defaultLevel": {
+                "type": "string",
+                "enum": ["info", "success", "warning", "error"],
+                "description": "Optional default severity level for messages published under this topic."
+              }
+            }
+          }
         }
       }
     },
@@ -749,6 +1138,659 @@
         "file-text", "file-spreadsheet", "folder-open", "mail", "message-square", "clipboard-list",
         "globe", "link-2", "refresh-cw", "calendar", "clock", "shield-check"
       ]
+    },
+    "ruleCenterSafeId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$"
+    },
+    "ruleCenterQualifiedId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,167}$"
+    },
+    "ruleCenterActionName": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+    },
+    "ruleCenterCompareOp": {
+      "type": "string",
+      "enum": ["GT", "GTE", "LT", "LTE", "EQ", "NE", "IN", "NOT_IN"]
+    },
+    "ruleCenterMetricValueType": {
+      "type": "string",
+      "enum": ["number", "boolean", "string", "enum"]
+    },
+    "ruleCenterBindMode": {
+      "type": "string",
+      "enum": ["global", "by_object"]
+    },
+    "ruleCenterActionGranularity": {
+      "type": "string",
+      "enum": ["per_object", "batch", "per_run"]
+    },
+    "ruleDeltaMode": {
+      "type": "string",
+      "enum": ["current", "delta_since_last", "newly_entered", "delta_since_last_action"]
+    },
+    "ruleWindowSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "days": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 40 }
+      }
+    },
+    "ruleFactOperand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pluginId", "factSourceId", "metricId"],
+      "properties": {
+        "sourceKind": { "type": "string", "enum": ["fact", "event"] },
+        "pluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+        "factSourceId": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "window": { "$ref": "#/$defs/ruleWindowSelection" },
+        "metricId": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "keyMapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fromTargetAttr", "toParam"],
+          "properties": {
+            "fromTargetAttr": { "type": "string", "pattern": "^[a-zA-Z0-9_$-]{1,64}$" },
+            "toParam": { "type": "string", "pattern": "^[a-zA-Z0-9_$-]{1,64}$" }
+          }
+        },
+        "params": { "type": "object" }
+      }
+    },
+    "ruleConditionRhsV3": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "value"],
+          "properties": {
+            "mode": { "const": "FIXED" },
+            "value": {
+              "oneOf": [
+                { "type": "string", "maxLength": 256 },
+                { "type": "number" },
+                { "type": "boolean" },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "items": { "type": ["string", "number", "boolean"] }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "operand"],
+          "properties": {
+            "mode": { "const": "FACT" },
+            "operand": { "$ref": "#/$defs/ruleFactOperand" },
+            "multiplierPct": { "type": "number", "minimum": 0.01, "maximum": 100000 }
+          }
+        }
+      ]
+    },
+    "ruleConditionLeafV3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "lhs", "op", "rhs"],
+      "properties": {
+        "kind": { "const": "compare_v3" },
+        "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "lhs": { "$ref": "#/$defs/ruleFactOperand" },
+        "op": { "$ref": "#/$defs/ruleCenterCompareOp" },
+        "rhs": { "$ref": "#/$defs/ruleConditionRhsV3" },
+        "deltaMode": { "$ref": "#/$defs/ruleDeltaMode" },
+        "initialBaseline": {
+          "type": "string",
+          "enum": ["allow", "wait"],
+          "description": "Baseline policy when deltaMode is 'delta_since_last_action' and no prior action snapshot exists (default 'allow')."
+        }
+      }
+    },
+    "ruleConditionProgramV3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groupLogic", "groups"],
+      "properties": {
+        "groupLogic": { "type": "string", "enum": ["AND", "OR"] },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["logic", "children"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "logic": { "type": "string", "enum": ["ALL", "ANY", "NONE"] },
+              "children": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": { "$ref": "#/$defs/ruleConditionLeafV3" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sopProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["listAction", "getAction"],
+      "description": "Spec v3.2 pluggable SOP asset provider SPI hooks declared in service.actions.",
+      "properties": {
+        "listAction": {
+          "$ref": "#/$defs/ruleCenterActionName",
+          "description": "Declared read-only non-ui-only service action returning available SOP template summaries."
+        },
+        "getAction": {
+          "$ref": "#/$defs/ruleCenterActionName",
+          "description": "Declared read-only non-ui-only service action returning a full SopTemplateSpec by id/version."
+        },
+        "publishAction": {
+          "$ref": "#/$defs/ruleCenterActionName",
+          "description": "Optional declared non-ui-only service action publishing a sanitized SopTemplateSpec."
+        },
+        "checkUpdatesAction": {
+          "$ref": "#/$defs/ruleCenterActionName",
+          "description": "Optional declared read-only non-ui-only service action checking newer template versions."
+        }
+      }
+    },
+    "sopTemplateTaskSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "role", "promptTemplate"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["producer", "observer"] },
+        "promptTemplate": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "schedule": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "sopTemplateRuleSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "actions"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "isGuardrail": { "type": "boolean" },
+        "exitSopOnSuccess": { "type": "boolean" },
+        "schedule": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "conditionProgramV3": { "$ref": "#/$defs/ruleConditionProgramV3" },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "type": "object" }
+        },
+        "throttle": { "type": "object" },
+        "autoPreauthorizeWrite": { "type": "boolean" }
+      }
+    },
+    "sopTemplateSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "id", "version", "title", "rules"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "pluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+        "providerPluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+        "paramsSchema": { "type": "object" },
+        "defaultParams": { "type": "object" },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/sopTemplateRuleSpec" }
+        },
+        "tasks": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/sopTemplateTaskSpec" }
+        },
+        "changelog": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "ruleCenterMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "revision", "objectTypes", "factSources", "actions"],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 3
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "objectTypes": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "selectorAction"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "parentType": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "linkKeys": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+              },
+              "selectorAction": { "$ref": "#/$defs/ruleCenterActionName" },
+              "filterSchema": { "type": "object" },
+              "detailPageId": { "$ref": "#/$defs/ruleCenterSafeId" }
+            }
+          }
+        },
+        "factSources": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "bindMode", "fetchAction", "windows", "metrics"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "bindMode": { "$ref": "#/$defs/ruleCenterBindMode" },
+              "acceptsObjectTypes": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+              },
+              "acceptsLinkKeys": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+              },
+              "fetchAction": { "$ref": "#/$defs/ruleCenterActionName" },
+              "maxBatchSize": { "type": "integer", "minimum": 1, "maximum": 500 },
+              "cacheTtlMs": {
+                "oneOf": [
+                  { "const": 0 },
+                  { "type": "integer", "minimum": 10000, "maximum": 604800000 }
+                ]
+              },
+              "cacheScope": {
+                "type": "string",
+                "enum": ["session", "connection"]
+              },
+              "cacheTags": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,47}$" }
+              },
+              "windows": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "label"],
+                  "properties": {
+                    "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+                    "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                    "supportsCustomDays": { "type": "boolean" },
+                    "supportsDateRange": { "type": "boolean" }
+                  }
+                }
+              },
+              "paramsSchema": { "type": "object" },
+              "metrics": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "label", "valueType"],
+                  "properties": {
+                    "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+                    "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                    "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+                    "valueType": { "$ref": "#/$defs/ruleCenterMetricValueType" },
+                    "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+                    "precision": { "type": "integer", "minimum": 0, "maximum": 8 },
+                    "operators": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "uniqueItems": true,
+                      "items": { "$ref": "#/$defs/ruleCenterCompareOp" }
+                    },
+                    "bounds": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "min": { "type": "number" },
+                        "exclusiveMin": { "type": "number" },
+                        "max": { "type": "number" },
+                        "exclusiveMax": { "type": "number" },
+                        "enumValues": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "items": { "type": ["string", "number", "boolean"] }
+                        }
+                      }
+                    },
+                    "supportsDelta": { "type": "boolean" },
+                    "defaultOp": { "$ref": "#/$defs/ruleCenterCompareOp" },
+                    "defaultValue": { "type": ["number", "boolean", "string"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "bindMode", "granularity", "action", "sideEffect"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "bindMode": { "$ref": "#/$defs/ruleCenterBindMode" },
+              "acceptsObjectTypes": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+              },
+              "acceptsLinkKeys": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+              },
+              "granularity": { "$ref": "#/$defs/ruleCenterActionGranularity" },
+              "maxBatchSize": { "type": "integer", "minimum": 1, "maximum": 500 },
+              "invalidatesTags": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    { "const": "*" },
+                    { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,47}$" }
+                  ]
+                }
+              },
+              "action": { "$ref": "#/$defs/ruleCenterActionName" },
+              "sideEffect": { "type": "string", "enum": ["read", "write"] },
+              "paramsSchema": { "type": "object" },
+              "conflictsWith": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterQualifiedId" }
+              }
+            }
+          }
+        },
+        "presets": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "defaultObjectType": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "pinnedFactSources": {
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterQualifiedId" }
+              },
+              "pinnedActions": {
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterQualifiedId" }
+              },
+              "draftSeed": { "type": "object" }
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "Optional Spec v3.1 structured business event definitions for event-triggered rules (up to 32 items).",
+          "items": {
+            "$ref": "#/$defs/ruleCenterEvent"
+          }
+        },
+        "sopTemplates": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Optional Spec v3.2 static SOP templates shipped by this plugin (up to 16 items).",
+          "items": {
+            "$ref": "#/$defs/sopTemplateSpec"
+          }
+        }
+      }
+    },
+    "ruleCenterEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic", "label"],
+      "properties": {
+        "topic": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._:-]{1,95}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "objectType": {
+          "$ref": "#/$defs/ruleCenterSafeId"
+        },
+        "linkKeys": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/ruleCenterSafeId" }
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "valueType"],
+            "properties": {
+              "id": { "$ref": "#/$defs/ruleCenterSafeId" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+              "valueType": { "$ref": "#/$defs/ruleCenterMetricValueType" },
+              "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+              "precision": { "type": "integer", "minimum": 0, "maximum": 8 },
+              "operators": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/ruleCenterCompareOp" }
+              },
+              "bounds": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "min": { "type": "number" },
+                  "exclusiveMin": { "type": "number" },
+                  "max": { "type": "number" },
+                  "exclusiveMax": { "type": "number" },
+                  "enumValues": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": { "type": ["string", "number", "boolean"] }
+                  }
+                }
+              },
+              "supportsDelta": { "type": "boolean" },
+              "defaultOp": { "$ref": "#/$defs/ruleCenterCompareOp" },
+              "defaultValue": { "type": ["number", "boolean", "string"] }
+            }
+          }
+        }
+      }
+    },
+    "actionApprovalField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "label"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$",
+          "description": "Top-level parameter key on the write action payload (must not be a sensitive credential key)."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Human-readable display label shown in the write approval main view."
+        },
+        "valueLabels": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "Optional raw-value to human-readable display label map."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Optional display unit suffix."
+        }
+      }
+    },
+    "businessApprovalDiffScalar": {
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "businessApprovalDiffLabeledValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "value": { "$ref": "#/$defs/businessApprovalDiffScalar" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "businessApprovalDiffValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/businessApprovalDiffScalar" },
+        { "$ref": "#/$defs/businessApprovalDiffLabeledValue" }
+      ]
+    },
+    "businessApprovalDiffItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "before": { "$ref": "#/$defs/businessApprovalDiffValue" },
+        "after": { "$ref": "#/$defs/businessApprovalDiffValue" },
+        "beforeLabel": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "afterLabel": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 }
+      }
+    },
+    "businessApprovalDisplayField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "value": { "$ref": "#/$defs/businessApprovalDiffValue" },
+        "valueLabel": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 }
+      }
+    },
+    "businessApprovalDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changes"],
+      "properties": {
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+        "impactCount": { "type": "integer", "minimum": 0 },
+        "targetSummary": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/businessApprovalDiffItem" }
+        },
+        "displayFields": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/businessApprovalDisplayField" }
+        }
+      }
     }
   }
 }

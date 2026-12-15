@@ -6815,6 +6815,881 @@
         }
       },
       "errorHint": "ui-only"
+    },
+    {
+      "id": "valid-rule-center-v3-static-l2",
+      "description": "Accepts Spec v3 Rule Center static L2 metadata with objectTypes, factSources, actions, and presets",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "facts.fetch",
+              "title": "Fetch Facts",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "items.pause",
+              "title": "Pause Item",
+              "sideEffect": "write",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品 SKU",
+                  "linkKeys": ["sku_code", "warehouse_code"],
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [
+                {
+                  "id": "inventory_stats",
+                  "label": "库存事实源",
+                  "bindMode": "by_object",
+                  "acceptsObjectTypes": ["sku"],
+                  "acceptsLinkKeys": ["sku_code"],
+                  "fetchAction": "facts.fetch",
+                  "windows": [
+                    {
+                      "id": "snapshot",
+                      "label": "当前实时"
+                    }
+                  ],
+                  "metrics": [
+                    {
+                      "id": "available_qty",
+                      "label": "可用库存",
+                      "valueType": "number",
+                      "unit": "件",
+                      "operators": ["LT", "LTE", "GT", "GTE", "EQ"],
+                      "bounds": {
+                        "min": 0,
+                        "max": 1000000
+                      },
+                      "supportsDelta": true,
+                      "defaultOp": "LT",
+                      "defaultValue": 10
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "id": "pause_item",
+                  "label": "暂停投放",
+                  "bindMode": "by_object",
+                  "acceptsObjectTypes": ["sku"],
+                  "granularity": "per_object",
+                  "action": "items.pause",
+                  "sideEffect": "write"
+                }
+              ],
+              "presets": [
+                {
+                  "id": "low_stock_guard",
+                  "label": "低库存保护",
+                  "defaultObjectType": "sku",
+                  "pinnedFactSources": ["inventory_stats"],
+                  "pinnedActions": ["pause_item"]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "valid-rule-center-v3-dynamic-l3",
+      "description": "Accepts Spec v3 Rule Center dynamic metadataAction + L3 multi-device coordination hooks",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "rc.metadata",
+              "title": "Get Rule Metadata",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "rc.verify",
+              "title": "Verify Rule Run",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "rc.report",
+              "title": "Report Rule Run",
+              "sideEffect": "write",
+              "exposure": "agent"
+            },
+            {
+              "name": "rc.transfer",
+              "title": "Transfer Rule Owner",
+              "sideEffect": "write",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "metadataAction": "rc.metadata",
+            "metadataTtlSec": 300,
+            "coordination": {
+              "verifyRunAction": "rc.verify",
+              "reportRunAction": "rc.report",
+              "transferOwnerAction": "rc.transfer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-rule-center-v3-fetch-write-action",
+      "description": "Rejects Spec v3 factSource whose fetchAction points to a write action",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "facts.mutate",
+              "title": "Mutate Facts",
+              "sideEffect": "write",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品",
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [
+                {
+                  "id": "bad_source",
+                  "label": "写操作数据源",
+                  "bindMode": "by_object",
+                  "fetchAction": "facts.mutate",
+                  "windows": [
+                    {
+                      "id": "snapshot",
+                      "label": "当前实时"
+                    }
+                  ],
+                  "metrics": [
+                    {
+                      "id": "qty",
+                      "label": "数量",
+                      "valueType": "number"
+                    }
+                  ]
+                }
+              ],
+              "actions": []
+            }
+          }
+        }
+      },
+      "errorHint": "fetchAction|read"
+    },
+    {
+      "id": "invalid-rule-center-v3-missing-metadata",
+      "description": "Rejects Spec v3 ruleCenter declaring neither staticMetadata nor metadataAction",
+      "expectValid": false,
+      "manifestPatch": {
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3
+          }
+        }
+      },
+      "errorHint": "staticMetadata|metadataAction"
+    },
+    {
+      "id": "invalid-rule-center-v3-bounds-min-gt-max",
+      "description": "Rejects Spec v3 metric bounds where min > max",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "facts.fetch",
+              "title": "Fetch Facts",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [],
+              "factSources": [
+                {
+                  "id": "global_stats",
+                  "label": "全局指标",
+                  "bindMode": "global",
+                  "fetchAction": "facts.fetch",
+                  "windows": [
+                    {
+                      "id": "snapshot",
+                      "label": "实时"
+                    }
+                  ],
+                  "metrics": [
+                    {
+                      "id": "bad_bounds",
+                      "label": "非法范围",
+                      "valueType": "number",
+                      "bounds": {
+                        "min": 100,
+                        "max": 10
+                      }
+                    }
+                  ]
+                }
+              ],
+              "actions": []
+            }
+          }
+        }
+      },
+      "errorHint": "bounds|min|max"
+    },
+    {
+      "id": "invalid-rule-center-v3-verify-write-action",
+      "description": "Rejects Spec v3 coordination.verifyRunAction pointing to a write action",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "rc.metadata",
+              "title": "Metadata",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "rc.verify_write",
+              "title": "Write Verify",
+              "sideEffect": "write",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "metadataAction": "rc.metadata",
+            "coordination": {
+              "verifyRunAction": "rc.verify_write"
+            }
+          }
+        }
+      },
+      "errorHint": "verifyRunAction|read"
+    },
+    {
+      "id": "valid-rule-center-v32-sop-provider-and-templates",
+      "description": "Accepts Spec v3.2 Rule Center with sopProvider SPI hooks and staticMetadata.sopTemplates using delta_since_last_action",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "facts.fetch",
+              "title": "Fetch Facts",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "items.adjust",
+              "title": "Adjust Item",
+              "sideEffect": "write",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.listTemplates",
+              "title": "List SOP Templates",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.getTemplate",
+              "title": "Get SOP Template",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.publishTemplate",
+              "title": "Publish SOP Template",
+              "sideEffect": "write",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.checkUpdates",
+              "title": "Check SOP Template Updates",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品 SKU",
+                  "linkKeys": ["sku_code"],
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [
+                {
+                  "id": "inventory_stats",
+                  "label": "库存事实源",
+                  "bindMode": "by_object",
+                  "acceptsObjectTypes": ["sku"],
+                  "fetchAction": "facts.fetch",
+                  "windows": [
+                    {
+                      "id": "snapshot",
+                      "label": "当前实时"
+                    }
+                  ],
+                  "metrics": [
+                    {
+                      "id": "available_qty",
+                      "label": "可用库存",
+                      "valueType": "number",
+                      "supportsDelta": true
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "id": "adjust_item",
+                  "label": "调整对象",
+                  "bindMode": "by_object",
+                  "acceptsObjectTypes": ["sku"],
+                  "granularity": "per_object",
+                  "action": "items.adjust",
+                  "sideEffect": "write"
+                }
+              ],
+              "sopTemplates": [
+                {
+                  "schemaVersion": 1,
+                  "id": "default-monitor-sop",
+                  "version": "1.0.0",
+                  "title": "开箱即用业务监控 SOP",
+                  "description": "监控库存增量并在护栏触发时自动调整",
+                  "paramsSchema": {
+                    "type": "object",
+                    "properties": {
+                      "deltaThreshold": { "type": "number" }
+                    }
+                  },
+                  "defaultParams": {
+                    "deltaThreshold": 10
+                  },
+                  "rules": [
+                    {
+                      "id": "guardrail-rule",
+                      "title": "库存增量护栏",
+                      "priority": 10,
+                      "isGuardrail": true,
+                      "exitSopOnSuccess": true,
+                      "schedule": "*/15 * * * *",
+                      "conditionProgramV3": {
+                        "groupLogic": "AND",
+                        "groups": [
+                          {
+                            "logic": "ALL",
+                            "children": [
+                              {
+                                "kind": "compare_v3",
+                                "lhs": {
+                                  "pluginId": "conformance-fixture",
+                                  "factSourceId": "inventory_stats",
+                                  "window": { "id": "snapshot" },
+                                  "metricId": "available_qty"
+                                },
+                                "op": "GTE",
+                                "rhs": { "mode": "FIXED", "value": 10 },
+                                "deltaMode": "delta_since_last_action",
+                                "initialBaseline": "allow"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": [
+                        { "type": "plugin_action", "action": "items.adjust" }
+                      ],
+                      "throttle": {
+                        "triggerMode": "edge",
+                        "maxPerDayPerTarget": 3,
+                        "maxTotalPerTarget": 10,
+                        "dedupeSameFacts": true,
+                        "maxDailyDeltaPerTarget": 100,
+                        "deltaParamKey": "delta"
+                      },
+                      "autoPreauthorizeWrite": true
+                    }
+                  ],
+                  "tasks": [
+                    {
+                      "id": "daily-producer",
+                      "title": "每日新建对象入池",
+                      "role": "producer",
+                      "promptTemplate": "根据当日业务机会创建新对象并入池",
+                      "schedule": "0 9 * * *",
+                      "enabled": true
+                    },
+                    {
+                      "id": "daily-observer",
+                      "title": "每日台账复盘",
+                      "role": "observer",
+                      "promptTemplate": "汇总当日对象台账执行效果",
+                      "schedule": "0 21 * * *",
+                      "enabled": true
+                    }
+                  ],
+                  "changelog": "Initial Spec v3.2 SOP template"
+                }
+              ]
+            },
+            "sopProvider": {
+              "listAction": "sop.listTemplates",
+              "getAction": "sop.getTemplate",
+              "publishAction": "sop.publishTemplate",
+              "checkUpdatesAction": "sop.checkUpdates"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-rule-center-v32-sop-provider-write-list",
+      "description": "Rejects Spec v3.2 sopProvider.listAction pointing to a write action",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "rc.metadata",
+              "title": "Metadata",
+              "sideEffect": "read",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.listWrite",
+              "title": "Write List SOP",
+              "sideEffect": "write",
+              "exposure": "agent"
+            },
+            {
+              "name": "sop.getTemplate",
+              "title": "Get SOP",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "metadataAction": "rc.metadata",
+            "sopProvider": {
+              "listAction": "sop.listWrite",
+              "getAction": "sop.getTemplate"
+            }
+          }
+        }
+      },
+      "errorHint": "listAction|read"
+    },
+    {
+      "id": "invalid-rule-center-v32-sop-template-bad-semver",
+      "description": "Rejects Spec v3.2 staticMetadata.sopTemplates[] entry with invalid SemVer version",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品",
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [],
+              "actions": [],
+              "sopTemplates": [
+                {
+                  "schemaVersion": 1,
+                  "id": "bad-semver-sop",
+                  "version": "v1.0",
+                  "title": "非法版本号 SOP",
+                  "rules": [
+                    {
+                      "id": "r1",
+                      "title": "规则 1",
+                      "actions": [{ "type": "notify" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "errorHint": "version|semver"
+    },
+    {
+      "id": "valid-rule-center-v32-sop-template-fact-rhs",
+      "description": "Accepts Spec v3.2 staticMetadata.sopTemplates[] conditionProgramV3 with nested FACT rhs.operand and multiplierPct",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品",
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [],
+              "actions": [],
+              "sopTemplates": [
+                {
+                  "schemaVersion": 1,
+                  "id": "fact-rhs-valid-sop",
+                  "version": "1.0.0",
+                  "title": "FACT 嵌套 rhs 合法 SOP",
+                  "rules": [
+                    {
+                      "id": "r1",
+                      "title": "规则 1",
+                      "conditionProgramV3": {
+                        "groupLogic": "AND",
+                        "groups": [
+                          {
+                            "logic": "ALL",
+                            "children": [
+                              {
+                                "kind": "compare_v3",
+                                "lhs": {
+                                  "pluginId": "conformance-demo",
+                                  "factSourceId": "metrics",
+                                  "window": { "id": "today" },
+                                  "metricId": "roi"
+                                },
+                                "op": "GTE",
+                                "rhs": {
+                                  "mode": "FACT",
+                                  "operand": {
+                                    "pluginId": "conformance-demo",
+                                    "factSourceId": "shop",
+                                    "window": { "id": "today" },
+                                    "metricId": "avgRoi"
+                                  },
+                                  "multiplierPct": 120
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": [{ "type": "notify" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-rule-center-v32-sop-template-flat-fact-rhs",
+      "description": "Rejects Spec v3.2 staticMetadata.sopTemplates[] conditionProgramV3 with flat FACT rhs fields (pluginId/multiplier instead of operand/multiplierPct)",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "objects.select",
+              "title": "Select Objects",
+              "sideEffect": "read",
+              "exposure": "agent"
+            }
+          ]
+        },
+        "automation": {
+          "ruleCenter": {
+            "specVersion": 3,
+            "staticMetadata": {
+              "schemaVersion": 3,
+              "revision": "1.0.0",
+              "objectTypes": [
+                {
+                  "id": "sku",
+                  "label": "商品",
+                  "selectorAction": "objects.select"
+                }
+              ],
+              "factSources": [],
+              "actions": [],
+              "sopTemplates": [
+                {
+                  "schemaVersion": 1,
+                  "id": "fact-rhs-flat-sop",
+                  "version": "1.0.0",
+                  "title": "FACT 扁平 rhs 非法 SOP",
+                  "rules": [
+                    {
+                      "id": "r1",
+                      "title": "规则 1",
+                      "conditionProgramV3": {
+                        "groupLogic": "AND",
+                        "groups": [
+                          {
+                            "logic": "ALL",
+                            "children": [
+                              {
+                                "kind": "compare_v3",
+                                "lhs": {
+                                  "pluginId": "conformance-demo",
+                                  "factSourceId": "metrics",
+                                  "window": { "id": "today" },
+                                  "metricId": "roi"
+                                },
+                                "op": "GTE",
+                                "rhs": {
+                                  "mode": "FACT",
+                                  "pluginId": "conformance-demo",
+                                  "factSourceId": "shop",
+                                  "window": { "id": "today" },
+                                  "metricId": "avgRoi",
+                                  "multiplier": 1.2
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": [{ "type": "notify" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "errorHint": "rhs|pluginId"
+    },
+    {
+      "id": "valid-write-action-approval-fields",
+      "description": "Accepts Spec v3.2.3+ service.actions[].approvalFields with valueLabels and unit on write actions",
+      "expectValid": true,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "requests.decide",
+              "title": "批量审批业务单据",
+              "sideEffect": "write",
+              "riskLevel": "medium",
+              "approvalFields": [
+                {
+                  "field": "decision",
+                  "label": "审批结论",
+                  "valueLabels": {
+                    "approve": "审批通过",
+                    "reject": "驳回申请"
+                  }
+                },
+                {
+                  "field": "note",
+                  "label": "备注说明"
+                },
+                {
+                  "field": "itemCount",
+                  "label": "单据数量",
+                  "unit": "笔"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invalid-read-action-approval-fields",
+      "description": "Rejects approvalFields declared on a read action",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "requests.list",
+              "title": "查询待审批单据",
+              "sideEffect": "read",
+              "approvalFields": [
+                {
+                  "field": "status",
+                  "label": "状态"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "errorHint": "approvalFields"
+    },
+    {
+      "id": "invalid-duplicate-approval-fields",
+      "description": "Rejects duplicate field entries inside service.actions[].approvalFields",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "requests.decide",
+              "title": "批量审批业务单据",
+              "sideEffect": "write",
+              "approvalFields": [
+                { "field": "note", "label": "备注说明" },
+                { "field": "note", "label": "审批意见" }
+              ]
+            }
+          ]
+        }
+      },
+      "errorHint": "approvalFields"
+    },
+    {
+      "id": "invalid-sensitive-approval-field",
+      "description": "Rejects sensitive credential keys declared in service.actions[].approvalFields",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "requests.decide",
+              "title": "批量审批业务单据",
+              "sideEffect": "write",
+              "approvalFields": [
+                { "field": "apiToken", "label": "访问令牌" }
+              ]
+            }
+          ]
+        }
+      },
+      "errorHint": "approvalFields"
+    },
+    {
+      "id": "invalid-approval-fields-value-labels",
+      "description": "Rejects non-string values inside service.actions[].approvalFields[].valueLabels",
+      "expectValid": false,
+      "manifestPatch": {
+        "service": {
+          "actions": [
+            {
+              "name": "requests.decide",
+              "title": "批量审批业务单据",
+              "sideEffect": "write",
+              "approvalFields": [
+                {
+                  "field": "decision",
+                  "label": "审批结论",
+                  "valueLabels": {
+                    "approve": 123
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "errorHint": "approvalFields|valueLabels"
     }
   ]
 }

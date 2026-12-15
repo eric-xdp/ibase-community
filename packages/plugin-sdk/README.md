@@ -1,4 +1,4 @@
-# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v2.4）
+# `@ibase/plugin-sdk` — Ibase 业务插件官方契约与开发工具包（Spec v3.1）
 
 > **设计原则（对标 Magpie / VS Code / Obsidian）**：
 > - **零客户端源码依赖**：外部开发者无需拉取或接触 `ibase-client` 源码；
@@ -15,13 +15,13 @@
 # 0. 团队 / 第三方开发者一键初始化完整插件工作区（含 dev.ps1/dev.sh、feed 策略模板与首个示例插件）
 ibase-plugin init-workspace ./my-plugin-workspace --name "我的插件工作区" --first-plugin my-biz-suite --first-name "我的业务套件"
 
-# 1. 按插件形态一键生成合规骨架（支持 5 种 --template 模式，默认 action-suite）
-ibase-plugin create --template action-suite --id my-biz-suite --name "我的业务套件" --domain general --out ./my-biz-suite
+# 1. 按插件形态一键生成合规骨架（支持 5 种 --template 模式，默认 action-suite；加 --with-rule-center 自动生成 Spec v3.1 L2 规则中心骨架）
+ibase-plugin create --template action-suite --with-rule-center --id my-biz-suite --name "我的业务套件" --domain general --out ./my-biz-suite
 
 # 其他 4 类官方形态模板：
 # ibase-plugin create --template pure-mcp       --id my-mcp-bridge   --name "外部 MCP 接入" --out ./my-mcp-bridge
 # ibase-plugin create --template model-provider --id my-model-gw     --name "模型供应商"     --out ./my-model-gw
-# ibase-plugin create --template daemon-remote  --id my-remote-gw    --name "远程协同网关"   --out ./my-remote-gw
+# ibase-plugin create --template daemon-remote  --id my-remote-gw    --name "远程协同与消息通道" --out ./my-remote-gw
 # ibase-plugin create --template agent-profile  --id my-role-pack    --name "专家角色技能包" --out ./my-role-pack
 
 # 2. 编写分模块业务服务与单元测试（使用 @ibase/plugin-sdk/runtime 与 @ibase/plugin-sdk/testing）
@@ -58,10 +58,10 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
 
 | `--template` | 需要 `service` | 需要 `ui` | 生成骨架重点 |
 | --- | :---: | :---: | --- |
-| **`action-suite`**（默认） | 是（`on-demand`） | 推荐 | 模块化 `dist/service/`、`service.actions[]`、SQLite Schema、10 类错误码与四态写台账 |
+| **`action-suite`**（默认） | 是（`on-demand`） | 推荐 | 模块化 `dist/service/`、`service.actions[]`（含 3 字段缓存示例）、SQLite Schema、10 类错误码与四态写台账；支持 `--with-rule-center` 一键生成 Spec v3.1 规则中心 L2 骨架 |
 | **`pure-mcp`** | 仅 `credentialsAction` 需 | 否 | 零动作纯外部原生 MCP 骨架（`contributes.mcpServers[]`，默认 `exposure: "federated"`） |
 | **`model-provider`** | 是（`on-demand`） | 可选 | `contributes.modelProviders[]` + `modelsAction` / `credentialsAction` / `usageAction` 与 `available: false` 降级 |
-| **`daemon-remote`** | 是（`daemon`） | 可选 | `service.lifecycle: "daemon"` + `service.remote`（`events`/`controls`）+ `connectors[].allowedOrigins` + 断线指数退避重连骨架 |
+| **`daemon-remote`** | 是（`daemon`） | 可选 | `service.lifecycle: "daemon"` + **`contributes.messageChannels[]` SPI** + `service.remote` + `connectors[].allowedOrigins` + 断线指数退避重连骨架 |
 | **`agent-profile`** | 否 | 否 | 纯声明式角色与技能包（`agents[]` + `prompts/<id>.md` + `skills/<id>/SKILL.md`，零 Service/UI） |
 
 ---
@@ -70,13 +70,13 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
 
 | 导入路径 | 用途 |
 | --- | --- |
-| `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`okEnvelope`、`errEnvelope`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
+| `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`RULE_FACT_STATUS`、`STANDARD_RULE_LINK_KEYS`、`okEnvelope`、`errEnvelope`、`okRuleObjects`、`okRuleFacts`、`okRuleVerifyProceed/Skip/Stale`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
 | `@ibase/plugin-sdk/swr` | 零依赖可选轻量 SWR 后台同步协调器（`inFlight` 去重、分级 TTL、结构指纹 Diff、失败退避），**仅限低频字典、类目树、账号/连接健康态与小型只读快照** |
-| `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext`，以及 v2.4 契约助手 **`assertModelProviderContract`**、**`assertMcpServerManifestContract`**、**`createMockMcpHttpServer`** |
+| `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext`（含 `ctx.dataset` / `ctx.messages.publish` / `ctx.runtime.rules.invalidateMetadata` 离线模拟），以及契约助手 **`assertRuleCenterContract`**、**`assertMessageChannelContract`**、**`assertModelProviderContract`**、**`assertMcpServerManifestContract`**、**`createMockMcpHttpServer`** |
 | `@ibase/plugin-sdk/i18n` | 零依赖中英双语运行期桥接（与宿主 `/_host/i18n.js` 实时联动） |
-| `@ibase/plugin-sdk/schema/plugin.schema.json` | `plugin.json` 标准 JSON Schema（Draft 2020-12，Spec v2.4），为 VS Code / JetBrains 提供实时补全与红线校验 |
-| `@ibase/plugin-sdk/contracts/ecommerce.v1.json` | 通用领域跨插件轻信号主题与能力桥契约字典示例 |
-| `@ibase/plugin-sdk/contracts/manifest-conformance-fixtures.json` | 跨仓库（Node CLI / Python 校验器 / `ibase-client` 宿主）共享的规范一致性测试夹具集（Spec v2.4） |
+| `@ibase/plugin-sdk/schema/plugin.schema.json` | `plugin.json` 标准 JSON Schema（Draft 2020-12，Spec v3.1，兼容 v2.2–v2.5），为 VS Code / JetBrains 提供实时补全与红线校验 |
+| `@ibase/plugin-sdk/contracts/cross-plugin.v1.json` | 100% 行业中立的跨插件轻信号主题、标准 `linkKeys` 与能力桥契约示例（保留 `ecommerce.v1.json` 向下兼容别名） |
+| `@ibase/plugin-sdk/contracts/manifest-conformance-fixtures.json` | 跨仓库（Node CLI / Python 校验器 / `ibase-client` 宿主）共享的规范一致性测试夹具集（Spec v3.1） |
 
 ### `@ibase/plugin-sdk/swr` 严格使用边界
 
@@ -120,10 +120,12 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
 5. **结构化日志与追踪**：
    - 统一使用 `ctx.log.{debug,info,warn,error}(message, fields)`，严禁输出 Cookie/Token/API Key/个人隐私原文；
    - 宿主自动注入 `ctx.traceId` / `ctx.requestId` 并沿轻信号、跨插件能力桥和落盘日志全链路透传。
-6. **模块化代码组织与零安装依赖交付红线**：
-   - **禁止将所有业务逻辑堆砌在单个 `service.mjs` 文件中**：
-     - 零三方依赖插件直接使用宿主原生支持的 **多文件 ESM 目录** `dist/service/index.mjs` + `dist/service/{shared,repositories,adapters,modules}/**/*.mjs`（无需构建工具）；
-     - 使用 TypeScript / React / 三方 npm 包的插件在 `src/` 下按 `shared/repositories/adapters/modules/ui` 维护源码，由 `esbuild` / `tsup` / `vite` 编译到 `dist/`（严禁手改 `dist/`）；
+6. **全量 TypeScript 工程化、模块化产物与 Lint / 契约守卫红线**：
+   - **禁止将所有业务逻辑堆砌在单个 `dist/service.mjs` 巨石文件中**：
+     - 业务套件源码与工程脚本统一推荐使用 **TypeScript（`.ts`/`.tsx`）**（Node 24 原生直跑 `.ts` 脚本，避免无类型约束的裸写 `.mjs`）；
+     - 编译型插件通过 Rolldown（`preserveModules: true`）或同等构建器输出宿主原生支持的 **多文件模块化 ESM 目录** `dist/service/index.mjs` + `dist/service/{shared,domains,_sdk}/**/*.mjs`（内联 SDK 需重映射至 `_sdk/`，严禁产物中出现 `node_modules/` 路径段；严禁手改 `dist/`）；
+   - **代码规范 Lint 与文件规模预算**：插件工作区推荐接入 Biome（`biome.json`）静态检查与单文件行数预算（推荐 **1000 行软预警 / 1500 行硬红线**，存量超长文件只减不增）；
+   - **打包与热重载自动契约拦截**：在 `build` 与 `dev` 热重载流程中自动运行契约守卫与 `ibase-plugin validate`，发现动作漏声明、未登记 `messageTopics`、缓存标签违规或 CSP/硬编码色违规时立即报错阻断；
    - 交付包 `package.json` 严禁包含 `scripts`、`dependencies`、`optionalDependencies`、`bundledDependencies`、`workspaces`，全部文本文件使用 LF 换行。
 7. **版本兼容性与升级保障**：
    - 纯 Spec v2 业务插件（`pi.extensions = []`）不受宿主嵌入式 Pi 小版本升级阻断；如需最低客户端版本，声明可选 `compatibility.minHostVersion`（精确 SemVer）。

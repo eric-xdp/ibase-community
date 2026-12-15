@@ -40,6 +40,38 @@ export const LEDGER_STATUS = Object.freeze({
   REJECTED: 'rejected',
 });
 
+/** Canonical Rule Center Spec v3 fact integrity statuses (Fail-Closed when !== 'VALID'). */
+export const RULE_FACT_STATUS = Object.freeze({
+  VALID: 'VALID',
+  DATA_UNAVAILABLE: 'DATA_UNAVAILABLE',
+  AUTH_REQUIRED: 'AUTH_REQUIRED',
+  FACTS_UNSTABLE: 'FACTS_UNSTABLE',
+  WRITE_CONFLICT: 'WRITE_CONFLICT',
+});
+
+export const RULE_FACT_STATUSES = Object.freeze(Object.values(RULE_FACT_STATUS));
+const RULE_FACT_STATUS_SET = new Set(RULE_FACT_STATUSES);
+
+/** Industry-neutral cross-plugin semantic link keys for Rule Center Spec v3 slot matching. */
+export const STANDARD_RULE_LINK_KEYS = Object.freeze([
+  'sku_code',
+  'spu_code',
+  'barcode',
+  'order_no',
+  'ticket_no',
+  'contract_no',
+  'invoice_no',
+  'shop_id',
+  'warehouse_code',
+  'customer_code',
+  'supplier_code',
+  'user_email',
+  'employee_no',
+  'account_id',
+  'external_id',
+  'url',
+]);
+
 const RETRYABLE_DEFAULT_CODES = new Set(['RATE_LIMITED', 'TIMEOUT', 'UPSTREAM_ERROR']);
 const CTRL_OR_BIDI_RE = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g;
 
@@ -302,4 +334,95 @@ function validateSchemaNode(value, schema, fieldPath, depth) {
 export function validateActionParamsAgainstSchema(params, schema) {
   if (!schema || !isPlainRecord(schema)) return { ok: true };
   return validateSchemaNode(params === undefined ? {} : params, schema, '', 0);
+}
+
+function cleanOptionalText(value, maxLen = 280) {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = sanitizeControlText(value, maxLen);
+  return cleaned || undefined;
+}
+
+/** Build a standard Spec v3 `selectRuleObjects` PluginControlResult response. */
+export function okRuleObjects(input = {}, meta = {}, ctx) {
+  const items = Array.isArray(input?.items) ? input.items : [];
+  const rawTotal = input?.total;
+  const total = typeof rawTotal === 'number' && Number.isFinite(rawTotal) && rawTotal >= 0
+    ? Math.trunc(rawTotal)
+    : items.length;
+  const hasMore = Boolean(input?.hasMore);
+  const nextCursor = cleanOptionalText(input?.nextCursor, 256);
+  return okEnvelope({
+    items,
+    total,
+    hasMore,
+    ...(nextCursor ? { nextCursor } : {}),
+  }, meta, ctx);
+}
+
+/** Build a standard Spec v3 `fetchRuleFacts` PluginControlResult response (Fail-Closed status normalization). */
+export function okRuleFacts(input = {}, meta = {}, ctx) {
+  const rawStatus = input?.factStatus === undefined ? RULE_FACT_STATUS.VALID : input.factStatus;
+  const factStatus = typeof rawStatus === 'string' && RULE_FACT_STATUS_SET.has(rawStatus)
+    ? rawStatus
+    : RULE_FACT_STATUS.DATA_UNAVAILABLE;
+  const statusMessage = cleanOptionalText(input?.statusMessage ?? input?.message, 280);
+  const globalMetrics = isPlainRecord(input?.globalMetrics) ? input.globalMetrics : undefined;
+  const byObject = isPlainRecord(input?.byObject) ? input.byObject : undefined;
+  const rawWatermark = input?.nextWatermark ?? input?.watermark;
+  const nextWatermark = isPlainRecord(rawWatermark) ? rawWatermark : undefined;
+  return okEnvelope({
+    factStatus,
+    ...(statusMessage ? { statusMessage } : {}),
+    ...(globalMetrics ? { globalMetrics } : {}),
+    ...(byObject ? { byObject } : {}),
+    ...(nextWatermark ? { nextWatermark } : {}),
+  }, meta, ctx);
+}
+
+/** Build a standard Spec v3 L3 `verifyRunAction` PROCEED decision response. */
+export function okRuleVerifyProceed(input = {}, meta = {}, ctx) {
+  const runToken = cleanOptionalText(input?.runToken, 160);
+  const leaseExpiresAt = cleanOptionalText(input?.leaseExpiresAt ?? input?.leaseUntil, 80);
+  const ownerRuntimeKey = cleanOptionalText(input?.ownerRuntimeKey, 160);
+  const serverTime = cleanOptionalText(input?.serverTime, 80);
+  const reason = cleanOptionalText(input?.reason, 280);
+  return okEnvelope({
+    decision: 'PROCEED',
+    ...(runToken ? { runToken } : {}),
+    ...(leaseExpiresAt ? { leaseExpiresAt } : {}),
+    ...(ownerRuntimeKey ? { ownerRuntimeKey } : {}),
+    ...(serverTime ? { serverTime } : {}),
+    ...(reason ? { reason } : {}),
+  }, meta, ctx);
+}
+
+/** Build a standard Spec v3 L3 `verifyRunAction` SKIP_NOT_OWNER / SKIP_ALREADY_RUN decision response. */
+export function okRuleVerifySkip(input = {}, meta = {}, ctx) {
+  const decision = input?.decision === 'SKIP_ALREADY_RUN' ? 'SKIP_ALREADY_RUN' : 'SKIP_NOT_OWNER';
+  const latestOwnerRuntimeKey = decision === 'SKIP_NOT_OWNER'
+    ? cleanOptionalText(input?.latestOwnerRuntimeKey ?? input?.ownerRuntimeKey, 160)
+    : undefined;
+  const reason = cleanOptionalText(input?.reason, 280);
+  const serverTime = cleanOptionalText(input?.serverTime, 80);
+  return okEnvelope({
+    decision,
+    ...(latestOwnerRuntimeKey ? { latestOwnerRuntimeKey } : {}),
+    ...(reason ? { reason } : {}),
+    ...(serverTime ? { serverTime } : {}),
+  }, meta, ctx);
+}
+
+/** Build a standard Spec v3 L3 `verifyRunAction` STALE_CONFIG decision response. */
+export function okRuleVerifyStale(input = {}, meta = {}, ctx) {
+  const latestRuleSnapshot = isPlainRecord(input?.latestRuleSnapshot) ? input.latestRuleSnapshot : undefined;
+  const ownerRuntimeKey = cleanOptionalText(input?.ownerRuntimeKey, 160);
+  const reason = cleanOptionalText(input?.reason, 280);
+  const serverTime = cleanOptionalText(input?.serverTime, 80);
+  return okEnvelope({
+    decision: 'STALE_CONFIG',
+    ...(latestRuleSnapshot ? { latestRuleSnapshot } : {}),
+    ...(ownerRuntimeKey ? { ownerRuntimeKey } : {}),
+    ...(reason ? { reason } : {}),
+    ...(serverTime ? { serverTime } : {}),
+  }, meta, ctx);
 }

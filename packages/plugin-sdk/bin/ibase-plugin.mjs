@@ -27,6 +27,7 @@ const AGENT_ID_RE = /^[a-z0-9][a-z0-9._-]{1,47}$/;
 const TOPIC_RE = /^[a-z0-9][a-z0-9._:-]{1,95}$/;
 const CTRL_RE = /[\x00-\x1f\x7f]/;
 const CTRL_OR_BIDI_RE = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
+const MULTILINE_CTRL_OR_BIDI_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
 const DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)(\.|$)/i;
 const SECRET_RE = /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_-]{20,}|["']?(?:api[_-]?key|appsecret|access_token|refresh_token|_tb_token_|cookie|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?[A-Za-z0-9+_/=.;%-]{16,}/i;
 
@@ -43,6 +44,10 @@ const MAX_ACTION_TAGS = 16;
 const MAX_ACTION_TAG_LEN = 40;
 const MAX_MODEL_PROVIDERS = 8;
 const MAX_MCP_SERVERS = 8;
+const MAX_MESSAGE_CHANNELS = 4;
+const MAX_MESSAGE_TOPICS = 32;
+const MAX_RULE_CENTER_EVENTS = 32;
+const MAX_RULE_CENTER_EVENT_FIELDS = 24;
 const MAX_MCP_ARGS = 32;
 const MAX_MCP_ARG_LEN = 512;
 const MAX_MCP_ENV_ENTRIES = 32;
@@ -68,7 +73,44 @@ const ALLOWED_META_KEYS = new Set([
   'compatibility', 'capabilities', 'changelog',
   'ui', 'service', 'connectors', 'storage', 'automation', 'contributes', 'agents',
 ]);
-const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders', 'mcpServers']);
+const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders', 'mcpServers', 'messageChannels', 'messageTopics']);
+const ALLOWED_MESSAGE_CHANNEL_KEYS = new Set(['id', 'name', 'description', 'listEndpointsAction', 'deliverAction', 'updateDeliveryAction']);
+const ALLOWED_MESSAGE_TOPIC_KEYS = new Set(['id', 'title', 'description', 'defaultLevel']);
+const VALID_NOTICE_LEVELS = new Set(['info', 'success', 'warning', 'error']);
+const ALLOWED_AUTOMATION_KEYS = new Set(['signals', 'capabilities', 'monitors', 'templates', 'ruleCenter']);
+const RULE_CENTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
+const RULE_CENTER_QUALIFIED_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,167}$/;
+const RULE_CENTER_ACTION_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const RULE_CENTER_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const RULE_CENTER_VALUE_TYPES = new Set(['number', 'boolean', 'string', 'enum']);
+const RULE_CENTER_COMPARE_OPS = new Set(['GT', 'GTE', 'LT', 'LTE', 'EQ', 'NE', 'IN', 'NOT_IN']);
+const RULE_CENTER_BIND_MODES = new Set(['global', 'by_object']);
+const RULE_CENTER_GRANULARITIES = new Set(['per_object', 'batch', 'per_run']);
+const RULE_CENTER_MAX_OBJECT_TYPES = 32;
+const RULE_CENTER_MAX_FACT_SOURCES = 64;
+const RULE_CENTER_MAX_METRICS_PER_SOURCE = 64;
+const RULE_CENTER_MAX_WINDOWS_PER_SOURCE = 32;
+const RULE_CENTER_MAX_ACTIONS = 64;
+const RULE_CENTER_MAX_PRESETS = 32;
+const RULE_CENTER_MAX_SOP_TEMPLATES = 16;
+const RULE_CENTER_MAX_SOP_RULES = 32;
+const RULE_CENTER_MAX_SOP_TASKS = 16;
+const RULE_CENTER_MAX_LINK_KEYS = 8;
+const RULE_CENTER_MAX_ENUM_VALUES = 64;
+const RULE_CENTER_MAX_CONFLICTS = 32;
+const RULE_CENTER_TTL_MIN_SEC = 30;
+const RULE_CENTER_TTL_MAX_SEC = 86_400;
+const RULE_DELTA_MODES = new Set(['current', 'delta_since_last', 'newly_entered', 'delta_since_last_action']);
+const RULE_INITIAL_BASELINES = new Set(['allow', 'wait']);
+const RULE_GROUP_LOGICS = new Set(['AND', 'OR']);
+const RULE_INNER_LOGICS = new Set(['ALL', 'ANY', 'NONE']);
+const RULE_OPERAND_SOURCE_KINDS = new Set(['fact', 'event']);
+const RULE_PARAM_KEY_RE = /^[a-zA-Z0-9_$-]{1,64}$/;
+const RULE_DATE_OR_ISO_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2}))?$/;
+const RULE_MAX_IN_VALUES = 100;
+const RULE_MULTIPLIER_PCT_MIN = 0.01;
+const RULE_MULTIPLIER_PCT_MAX = 100_000;
+const SOP_TASK_ROLES = new Set(['producer', 'observer']);
 const ALLOWED_MODEL_PROVIDER_KEYS = new Set(['id', 'name', 'protocol', 'description', 'modelsAction', 'credentialsAction', 'usageAction']);
 const ALLOWED_MCP_SERVER_KEYS = new Set([
   'id', 'name', 'description', 'transport', 'exposure', 'url',
@@ -87,6 +129,7 @@ const ALLOWED_TEXT_EXT = new Set(['.md', '.json', '.txt', '.js', '.mjs', '.cjs',
 const ALLOWED_BIN_EXT = new Set(['.png', '.webp', '.woff2', '.wasm']);
 const VALID_CATEGORIES = new Set(['business', 'agent', 'skill', 'mcp']);
 const VALID_DOMAINS = new Set(PLUGIN_BUSINESS_DOMAINS);
+const VALID_RISK_LEVELS = new Set(['low', 'medium', 'high']);
 const VALID_EXPOSURES = new Set(['agent', 'ui-only']);
 const VALID_LIFECYCLES = new Set(['on-demand', 'daemon']);
 const VALID_COOKIE_ACCESS = new Set(['none', 'trusted-service']);
@@ -163,6 +206,795 @@ function parseHttpsOrigin(raw, label) {
     fail(`Invalid ${label}: origin must not include path, query, or hash`);
   }
   return parsed.origin;
+}
+
+function assertRuleCenterAllowedKeys(obj, allowed, label) {
+  for (const key of Object.keys(obj)) {
+    if (RULE_CENTER_FORBIDDEN_KEYS.has(key) || !allowed.has(key)) {
+      fail(`Invalid ${label} field: ${key}`);
+    }
+  }
+}
+
+function assertRuleCenterCleanLine(value, label, maxLen, allowMultiline = false) {
+  const re = allowMultiline ? MULTILINE_CTRL_OR_BIDI_RE : CTRL_OR_BIDI_RE;
+  if (typeof value !== 'string' || re.test(value)) {
+    fail(`Invalid ${label}`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLen) {
+    fail(`Invalid ${label} (must be non-empty string <= ${maxLen} chars)`);
+  }
+  return trimmed;
+}
+
+function assertRuleCenterSafeId(value, label, qualified = false) {
+  const re = qualified ? RULE_CENTER_QUALIFIED_ID_RE : RULE_CENTER_ID_RE;
+  if (typeof value !== 'string' || !re.test(value) || RULE_CENTER_FORBIDDEN_KEYS.has(value)) {
+    fail(`Invalid ${label}: ${value}`);
+  }
+  return value;
+}
+
+function assertRuleCenterIdArray(raw, label, maxLen, qualified = false) {
+  if (!Array.isArray(raw) || raw.length > maxLen) {
+    fail(`Invalid ${label} (must be array with at most ${maxLen} items)`);
+  }
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const id = assertRuleCenterSafeId(raw[i], `${label}[${i}]`, qualified);
+    if (seen.has(id)) fail(`Duplicate ${label} entry: ${id}`);
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function assertRuleCenterJsonRecord(raw, label) {
+  if (!isPlainObject(raw)) fail(`Invalid ${label}`);
+  const serialized = JSON.stringify(raw);
+  if (typeof serialized !== 'string' || Buffer.byteLength(serialized, 'utf8') > MAX_SCHEMA_BYTES) {
+    fail(`${label} exceeds 16 KiB limit`);
+  }
+}
+
+function assertRuleCenterDeclaredAction(raw, label, actionMap, opts = {}) {
+  if (typeof raw !== 'string' || CTRL_OR_BIDI_RE.test(raw)) {
+    fail(`Invalid ${label}: ${raw}`);
+  }
+  const name = raw.trim();
+  if (!RULE_CENTER_ACTION_NAME_RE.test(name) || RULE_CENTER_FORBIDDEN_KEYS.has(name)) {
+    fail(`Invalid ${label}: ${raw}`);
+  }
+  const decl = actionMap.get(name);
+  if (!decl) {
+    fail(`${label} references undeclared action: ${name}`);
+  }
+  if (decl.exposure === 'ui-only') {
+    fail(`${label} cannot reference ui-only action: ${name}`);
+  }
+  if (opts.requireReadOnly && decl.sideEffect !== 'read') {
+    fail(`${label} must reference a read-only action (got write action ${name})`);
+  }
+  if (opts.expectedSideEffect && decl.sideEffect !== opts.expectedSideEffect) {
+    fail(`${label} sideEffect mismatch for ${name} (declared ${decl.sideEffect}, expected ${opts.expectedSideEffect})`);
+  }
+  return name;
+}
+
+function validateRuleCenterMetricBounds(bounds, valueType, label) {
+  if (!isPlainObject(bounds)) fail(`Invalid ${label}`);
+  assertRuleCenterAllowedKeys(bounds, new Set(['min', 'exclusiveMin', 'max', 'exclusiveMax', 'enumValues']), label);
+  const hasNumeric = bounds.min !== undefined || bounds.exclusiveMin !== undefined || bounds.max !== undefined || bounds.exclusiveMax !== undefined;
+  if (hasNumeric && valueType !== 'number') {
+    fail(`${label}: numeric bounds require valueType === 'number'`);
+  }
+  for (const key of ['min', 'exclusiveMin', 'max', 'exclusiveMax']) {
+    if (bounds[key] !== undefined && (typeof bounds[key] !== 'number' || !Number.isFinite(bounds[key]))) {
+      fail(`Invalid ${label}.${key}`);
+    }
+  }
+  if (bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max) {
+    fail(`Invalid ${label}: min (${bounds.min}) > max (${bounds.max})`);
+  }
+  if (bounds.exclusiveMin !== undefined && bounds.max !== undefined && bounds.exclusiveMin >= bounds.max) {
+    fail(`Invalid ${label}: exclusiveMin >= max`);
+  }
+  if (bounds.min !== undefined && bounds.exclusiveMax !== undefined && bounds.min >= bounds.exclusiveMax) {
+    fail(`Invalid ${label}: min >= exclusiveMax`);
+  }
+  if (bounds.exclusiveMin !== undefined && bounds.exclusiveMax !== undefined && bounds.exclusiveMin >= bounds.exclusiveMax) {
+    fail(`Invalid ${label}: exclusiveMin >= exclusiveMax`);
+  }
+  if (bounds.enumValues !== undefined) {
+    if (!Array.isArray(bounds.enumValues) || bounds.enumValues.length === 0 || bounds.enumValues.length > RULE_CENTER_MAX_ENUM_VALUES) {
+      fail(`Invalid ${label}.enumValues (must contain 1..${RULE_CENTER_MAX_ENUM_VALUES} items)`);
+    }
+    for (let i = 0; i < bounds.enumValues.length; i += 1) {
+      const item = bounds.enumValues[i];
+      if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') {
+        fail(`Invalid ${label}.enumValues[${i}]`);
+      }
+      if (typeof item === 'number' && !Number.isFinite(item)) fail(`Invalid ${label}.enumValues[${i}]`);
+      if (valueType === 'number' && typeof item !== 'number') fail(`Invalid ${label}.enumValues[${i}]`);
+      if (valueType === 'boolean' && typeof item !== 'boolean') fail(`Invalid ${label}.enumValues[${i}]`);
+      if (valueType === 'string' && typeof item !== 'string') fail(`Invalid ${label}.enumValues[${i}]`);
+    }
+  }
+}
+
+function assertRuleCenterParamKey(value, label) {
+  if (typeof value !== 'string' || !RULE_PARAM_KEY_RE.test(value) || RULE_CENTER_FORBIDDEN_KEYS.has(value)) {
+    fail(`Invalid ${label}: ${value}`);
+  }
+  return value;
+}
+
+function assertRuleCenterPrimitiveValue(value, label, maxStrLen = 256) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) fail(`Invalid ${label}`);
+    return value;
+  }
+  if (typeof value === 'string') {
+    if (CTRL_OR_BIDI_RE.test(value) || value.length > maxStrLen || SECRET_RE.test(value)) {
+      fail(`Invalid ${label}`);
+    }
+    return value;
+  }
+  fail(`Invalid ${label}`);
+}
+
+function validateRuleWindowSelection(raw, label) {
+  if (!isPlainObject(raw)) fail(`Invalid ${label}`);
+  assertRuleCenterAllowedKeys(raw, new Set(['id', 'days', 'startDate', 'endDate']), label);
+  assertRuleCenterSafeId(raw.id, `${label}.id`);
+  if (raw.days !== undefined) {
+    if (typeof raw.days !== 'number' || !Number.isSafeInteger(raw.days) || raw.days < 1 || raw.days > 3650) {
+      fail(`Invalid ${label}.days (expected integer 1..3650)`);
+    }
+  }
+  if (raw.startDate !== undefined) {
+    if (typeof raw.startDate !== 'string' || !RULE_DATE_OR_ISO_RE.test(raw.startDate) || Number.isNaN(Date.parse(raw.startDate))) {
+      fail(`Invalid ${label}.startDate`);
+    }
+  }
+  if (raw.endDate !== undefined) {
+    if (typeof raw.endDate !== 'string' || !RULE_DATE_OR_ISO_RE.test(raw.endDate) || Number.isNaN(Date.parse(raw.endDate))) {
+      fail(`Invalid ${label}.endDate`);
+    }
+  }
+  if (raw.startDate !== undefined && raw.endDate !== undefined && Date.parse(raw.startDate) > Date.parse(raw.endDate)) {
+    fail(`Invalid ${label}: startDate exceeds endDate`);
+  }
+}
+
+function validateRuleFactOperand(raw, label) {
+  if (!isPlainObject(raw)) fail(`Invalid ${label}`);
+  assertRuleCenterAllowedKeys(
+    raw,
+    new Set(['sourceKind', 'pluginId', 'factSourceId', 'window', 'metricId', 'keyMapping', 'params']),
+    label,
+  );
+  if (raw.sourceKind !== undefined) {
+    if (typeof raw.sourceKind !== 'string' || !RULE_OPERAND_SOURCE_KINDS.has(raw.sourceKind)) {
+      fail(`Invalid ${label}.sourceKind: ${raw.sourceKind}`);
+    }
+  }
+  if (typeof raw.pluginId !== 'string' || !PLUGIN_ID_RE.test(raw.pluginId)) {
+    fail(`Invalid ${label}.pluginId: ${raw.pluginId}`);
+  }
+  if (raw.sourceKind === 'event') {
+    if (typeof raw.factSourceId !== 'string' || !TOPIC_RE.test(raw.factSourceId)) {
+      fail(`Invalid ${label}.factSourceId: ${raw.factSourceId}`);
+    }
+    if (raw.window !== undefined) {
+      validateRuleWindowSelection(raw.window, `${label}.window`);
+    }
+  } else {
+    assertRuleCenterSafeId(raw.factSourceId, `${label}.factSourceId`);
+    validateRuleWindowSelection(raw.window, `${label}.window`);
+  }
+  assertRuleCenterSafeId(raw.metricId, `${label}.metricId`);
+  if (raw.keyMapping !== undefined) {
+    if (!isPlainObject(raw.keyMapping)) fail(`Invalid ${label}.keyMapping`);
+    assertRuleCenterAllowedKeys(raw.keyMapping, new Set(['fromTargetAttr', 'toParam']), `${label}.keyMapping`);
+    assertRuleCenterParamKey(raw.keyMapping.fromTargetAttr, `${label}.keyMapping.fromTargetAttr`);
+    assertRuleCenterParamKey(raw.keyMapping.toParam, `${label}.keyMapping.toParam`);
+  }
+  if (raw.params !== undefined) {
+    assertRuleCenterJsonRecord(raw.params, `${label}.params`);
+  }
+}
+
+function validateRuleConditionProgramV3(program, label) {
+  if (!isPlainObject(program)) fail(`Invalid ${label}`);
+  assertRuleCenterAllowedKeys(program, new Set(['groupLogic', 'groups']), label);
+  if (!RULE_GROUP_LOGICS.has(program.groupLogic)) {
+    fail(`Invalid ${label}.groupLogic: ${program.groupLogic}`);
+  }
+  if (!Array.isArray(program.groups) || program.groups.length === 0 || program.groups.length > 3) {
+    fail(`Invalid ${label}.groups (must contain 1..3 items)`);
+  }
+  for (let g = 0; g < program.groups.length; g += 1) {
+    const grp = program.groups[g];
+    const gLabel = `${label}.groups[${g}]`;
+    if (!isPlainObject(grp)) fail(`Invalid ${gLabel}`);
+    assertRuleCenterAllowedKeys(grp, new Set(['id', 'logic', 'children']), gLabel);
+    if (grp.id !== undefined) assertRuleCenterSafeId(grp.id, `${gLabel}.id`);
+    if (!RULE_INNER_LOGICS.has(grp.logic)) fail(`Invalid ${gLabel}.logic: ${grp.logic}`);
+    if (!Array.isArray(grp.children) || grp.children.length === 0 || grp.children.length > 5) {
+      fail(`Invalid ${gLabel}.children (must contain 1..5 items)`);
+    }
+    for (let c = 0; c < grp.children.length; c += 1) {
+      const leaf = grp.children[c];
+      const cLabel = `${gLabel}.children[${c}]`;
+      if (!isPlainObject(leaf)) fail(`Invalid ${cLabel}`);
+      assertRuleCenterAllowedKeys(leaf, new Set(['kind', 'id', 'lhs', 'op', 'rhs', 'deltaMode', 'initialBaseline']), cLabel);
+      if (leaf.kind !== 'compare_v3') fail(`Invalid ${cLabel}.kind (expected 'compare_v3')`);
+      if (leaf.id !== undefined) assertRuleCenterSafeId(leaf.id, `${cLabel}.id`);
+      validateRuleFactOperand(leaf.lhs, `${cLabel}.lhs`);
+      if (!RULE_CENTER_COMPARE_OPS.has(leaf.op)) fail(`Invalid ${cLabel}.op: ${leaf.op}`);
+      if (!isPlainObject(leaf.rhs) || typeof leaf.rhs.mode !== 'string') {
+        fail(`Invalid ${cLabel}.rhs`);
+      }
+      if (leaf.rhs.mode === 'FIXED') {
+        assertRuleCenterAllowedKeys(leaf.rhs, new Set(['mode', 'value']), `${cLabel}.rhs`);
+        if (leaf.op === 'IN' || leaf.op === 'NOT_IN') {
+          if (!Array.isArray(leaf.rhs.value) || leaf.rhs.value.length === 0 || leaf.rhs.value.length > RULE_MAX_IN_VALUES) {
+            fail(`Invalid ${cLabel}.rhs.value (expected array of 1..${RULE_MAX_IN_VALUES} primitives)`);
+          }
+          for (let i = 0; i < leaf.rhs.value.length; i += 1) {
+            assertRuleCenterPrimitiveValue(leaf.rhs.value[i], `${cLabel}.rhs.value[${i}]`, 256);
+          }
+        } else {
+          assertRuleCenterPrimitiveValue(leaf.rhs.value, `${cLabel}.rhs.value`, 256);
+        }
+      } else if (leaf.rhs.mode === 'FACT') {
+        assertRuleCenterAllowedKeys(leaf.rhs, new Set(['mode', 'operand', 'multiplierPct']), `${cLabel}.rhs`);
+        validateRuleFactOperand(leaf.rhs.operand, `${cLabel}.rhs.operand`);
+        if (leaf.rhs.multiplierPct !== undefined) {
+          if (
+            typeof leaf.rhs.multiplierPct !== 'number'
+            || !Number.isFinite(leaf.rhs.multiplierPct)
+            || leaf.rhs.multiplierPct < RULE_MULTIPLIER_PCT_MIN
+            || leaf.rhs.multiplierPct > RULE_MULTIPLIER_PCT_MAX
+          ) {
+            fail(`Invalid ${cLabel}.rhs.multiplierPct (must be in ${RULE_MULTIPLIER_PCT_MIN}..${RULE_MULTIPLIER_PCT_MAX})`);
+          }
+        }
+      } else {
+        fail(`Invalid ${cLabel}.rhs.mode: ${leaf.rhs.mode}`);
+      }
+      if (leaf.deltaMode !== undefined && !RULE_DELTA_MODES.has(leaf.deltaMode)) {
+        fail(`Invalid ${cLabel}.deltaMode: ${leaf.deltaMode}`);
+      }
+      if (leaf.initialBaseline !== undefined && !RULE_INITIAL_BASELINES.has(leaf.initialBaseline)) {
+        fail(`Invalid ${cLabel}.initialBaseline: ${leaf.initialBaseline}`);
+      }
+    }
+  }
+}
+
+function validateSopTemplateSpec(tpl, label) {
+  if (!isPlainObject(tpl)) fail(`Invalid ${label}`);
+  assertRuleCenterAllowedKeys(
+    tpl,
+    new Set([
+      'schemaVersion', 'id', 'version', 'title', 'description',
+      'pluginId', 'providerPluginId', 'paramsSchema', 'defaultParams',
+      'rules', 'tasks', 'changelog',
+    ]),
+    label,
+  );
+  if (tpl.schemaVersion !== 1) {
+    fail(`Invalid ${label}.schemaVersion (expected 1)`);
+  }
+  const id = assertRuleCenterSafeId(tpl.id, `${label}.id`);
+  if (typeof tpl.version !== 'string' || !SEMVER_RE.test(tpl.version)) {
+    fail(`Invalid ${label}.version (expected valid SemVer, got ${tpl.version})`);
+  }
+  assertRuleCenterCleanLine(tpl.title, `${label}.title`, 120);
+  if (tpl.description !== undefined) assertRuleCenterCleanLine(tpl.description, `${label}.description`, 500, true);
+  if (tpl.pluginId !== undefined && (typeof tpl.pluginId !== 'string' || !PLUGIN_ID_RE.test(tpl.pluginId))) {
+    fail(`Invalid ${label}.pluginId: ${tpl.pluginId}`);
+  }
+  if (tpl.providerPluginId !== undefined && (typeof tpl.providerPluginId !== 'string' || !PLUGIN_ID_RE.test(tpl.providerPluginId))) {
+    fail(`Invalid ${label}.providerPluginId: ${tpl.providerPluginId}`);
+  }
+  if (tpl.paramsSchema !== undefined) assertRuleCenterJsonRecord(tpl.paramsSchema, `${label}.paramsSchema`);
+  if (tpl.defaultParams !== undefined) assertRuleCenterJsonRecord(tpl.defaultParams, `${label}.defaultParams`);
+  if (tpl.changelog !== undefined) assertRuleCenterCleanLine(tpl.changelog, `${label}.changelog`, 4000, true);
+
+  if (!Array.isArray(tpl.rules) || tpl.rules.length === 0 || tpl.rules.length > RULE_CENTER_MAX_SOP_RULES) {
+    fail(`Invalid ${label}.rules (must be non-empty array with 1..${RULE_CENTER_MAX_SOP_RULES} items)`);
+  }
+  const seenRuleIds = new Set();
+  for (let r = 0; r < tpl.rules.length; r += 1) {
+    const rule = tpl.rules[r];
+    const rLabel = `${label}.rules[${r}]`;
+    if (!isPlainObject(rule)) fail(`Invalid ${rLabel}`);
+    assertRuleCenterAllowedKeys(
+      rule,
+      new Set([
+        'id', 'title', 'description', 'priority', 'isGuardrail', 'exitSopOnSuccess',
+        'schedule', 'conditionProgramV3', 'actions', 'throttle', 'autoPreauthorizeWrite',
+      ]),
+      rLabel,
+    );
+    const rid = assertRuleCenterSafeId(rule.id, `${rLabel}.id`);
+    if (seenRuleIds.has(rid)) fail(`Duplicate rule id in ${label}: ${rid}`);
+    seenRuleIds.add(rid);
+    assertRuleCenterCleanLine(rule.title, `${rLabel}.title`, 120);
+    if (rule.description !== undefined) assertRuleCenterCleanLine(rule.description, `${rLabel}.description`, 500, true);
+    if (rule.priority !== undefined && (!Number.isInteger(rule.priority) || rule.priority < 0 || rule.priority > 10000)) {
+      fail(`Invalid ${rLabel}.priority (expected integer 0..10000)`);
+    }
+    if (rule.isGuardrail !== undefined && typeof rule.isGuardrail !== 'boolean') fail(`Invalid ${rLabel}.isGuardrail`);
+    if (rule.exitSopOnSuccess !== undefined && typeof rule.exitSopOnSuccess !== 'boolean') fail(`Invalid ${rLabel}.exitSopOnSuccess`);
+    if (rule.schedule !== undefined) assertRuleCenterCleanLine(rule.schedule, `${rLabel}.schedule`, 120);
+    if (rule.conditionProgramV3 !== undefined) {
+      validateRuleConditionProgramV3(rule.conditionProgramV3, `${rLabel}.conditionProgramV3`);
+    }
+    if (!Array.isArray(rule.actions) || rule.actions.length === 0 || rule.actions.length > 16) {
+      fail(`Invalid ${rLabel}.actions (must be non-empty array with 1..16 items)`);
+    }
+    for (let a = 0; a < rule.actions.length; a += 1) {
+      if (!isPlainObject(rule.actions[a])) fail(`Invalid ${rLabel}.actions[${a}]`);
+    }
+    if (rule.throttle !== undefined) assertRuleCenterJsonRecord(rule.throttle, `${rLabel}.throttle`);
+    if (rule.autoPreauthorizeWrite !== undefined && typeof rule.autoPreauthorizeWrite !== 'boolean') {
+      fail(`Invalid ${rLabel}.autoPreauthorizeWrite`);
+    }
+  }
+
+  if (tpl.tasks !== undefined) {
+    if (!Array.isArray(tpl.tasks) || tpl.tasks.length > RULE_CENTER_MAX_SOP_TASKS) {
+      fail(`Invalid ${label}.tasks (must be array with at most ${RULE_CENTER_MAX_SOP_TASKS} items)`);
+    }
+    const seenTaskIds = new Set();
+    for (let tk = 0; tk < tpl.tasks.length; tk += 1) {
+      const task = tpl.tasks[tk];
+      const tkLabel = `${label}.tasks[${tk}]`;
+      if (!isPlainObject(task)) fail(`Invalid ${tkLabel}`);
+      assertRuleCenterAllowedKeys(
+        task,
+        new Set(['id', 'title', 'role', 'promptTemplate', 'schedule', 'enabled']),
+        tkLabel,
+      );
+      const tid = assertRuleCenterSafeId(task.id, `${tkLabel}.id`);
+      if (seenTaskIds.has(tid)) fail(`Duplicate task id in ${label}: ${tid}`);
+      seenTaskIds.add(tid);
+      assertRuleCenterCleanLine(task.title, `${tkLabel}.title`, 120);
+      if (!SOP_TASK_ROLES.has(task.role)) {
+        fail(`Invalid ${tkLabel}.role (expected 'producer' or 'observer', got ${task.role})`);
+      }
+      assertRuleCenterCleanLine(task.promptTemplate, `${tkLabel}.promptTemplate`, 4000, true);
+      if (task.schedule !== undefined) assertRuleCenterCleanLine(task.schedule, `${tkLabel}.schedule`, 120);
+      if (task.enabled !== undefined && typeof task.enabled !== 'boolean') fail(`Invalid ${tkLabel}.enabled`);
+    }
+  }
+
+  return id;
+}
+
+function validateRuleCenterMetadata(meta, actionMap, prefix = 'automation.ruleCenter.staticMetadata') {
+  if (!isPlainObject(meta)) fail(`Invalid ${prefix}`);
+  assertRuleCenterAllowedKeys(
+    meta,
+    new Set(['schemaVersion', 'revision', 'objectTypes', 'factSources', 'actions', 'presets', 'events', 'sopTemplates']),
+    prefix,
+  );
+  if (meta.schemaVersion !== 3) fail(`${prefix}.schemaVersion must be 3`);
+  assertRuleCenterCleanLine(meta.revision, `${prefix}.revision`, 64);
+
+  // 1. objectTypes
+  if (!Array.isArray(meta.objectTypes) || meta.objectTypes.length > RULE_CENTER_MAX_OBJECT_TYPES) {
+    fail(`Invalid ${prefix}.objectTypes (must be array with at most ${RULE_CENTER_MAX_OBJECT_TYPES} items)`);
+  }
+  const seenObjectTypes = new Set();
+  const parentMap = new Map();
+  for (let i = 0; i < meta.objectTypes.length; i += 1) {
+    const ot = meta.objectTypes[i];
+    const otLabel = `${prefix}.objectTypes[${i}]`;
+    if (!isPlainObject(ot)) fail(`Invalid ${otLabel}`);
+    assertRuleCenterAllowedKeys(
+      ot,
+      new Set(['id', 'label', 'description', 'parentType', 'linkKeys', 'selectorAction', 'filterSchema', 'detailPageId']),
+      otLabel,
+    );
+    const id = assertRuleCenterSafeId(ot.id, `${otLabel}.id`);
+    if (seenObjectTypes.has(id)) fail(`Duplicate ruleCenter objectType id: ${id}`);
+    seenObjectTypes.add(id);
+    assertRuleCenterCleanLine(ot.label, `${otLabel}.label`, 80);
+    if (ot.description !== undefined) assertRuleCenterCleanLine(ot.description, `${otLabel}.description`, 300);
+    if (ot.parentType !== undefined) {
+      const parentId = assertRuleCenterSafeId(ot.parentType, `${otLabel}.parentType`);
+      parentMap.set(id, parentId);
+    }
+    if (ot.linkKeys !== undefined) {
+      assertRuleCenterIdArray(ot.linkKeys, `${otLabel}.linkKeys`, RULE_CENTER_MAX_LINK_KEYS);
+    }
+    assertRuleCenterDeclaredAction(ot.selectorAction, `${otLabel}.selectorAction`, actionMap, { requireReadOnly: true });
+    if (ot.filterSchema !== undefined) assertRuleCenterJsonRecord(ot.filterSchema, `${otLabel}.filterSchema`);
+    if (ot.detailPageId !== undefined) assertRuleCenterSafeId(ot.detailPageId, `${otLabel}.detailPageId`);
+  }
+  for (const [childId, parentId] of parentMap.entries()) {
+    if (!seenObjectTypes.has(parentId)) {
+      fail(`ruleCenter objectType ${childId} references unknown parentType: ${parentId}`);
+    }
+    const visited = new Set([childId]);
+    let cur = parentId;
+    while (cur !== undefined) {
+      if (visited.has(cur)) fail(`ruleCenter objectType ${childId} has cyclic parentType chain`);
+      visited.add(cur);
+      cur = parentMap.get(cur);
+    }
+  }
+
+  // 2. factSources
+  if (!Array.isArray(meta.factSources) || meta.factSources.length > RULE_CENTER_MAX_FACT_SOURCES) {
+    fail(`Invalid ${prefix}.factSources (must be array with at most ${RULE_CENTER_MAX_FACT_SOURCES} items)`);
+  }
+  const seenFactSources = new Set();
+  for (let i = 0; i < meta.factSources.length; i += 1) {
+    const fsItem = meta.factSources[i];
+    const fsLabel = `${prefix}.factSources[${i}]`;
+    if (!isPlainObject(fsItem)) fail(`Invalid ${fsLabel}`);
+    assertRuleCenterAllowedKeys(
+      fsItem,
+      new Set(['id', 'label', 'description', 'bindMode', 'acceptsObjectTypes', 'acceptsLinkKeys', 'fetchAction', 'maxBatchSize', 'cacheTtlMs', 'cacheScope', 'cacheTags', 'windows', 'paramsSchema', 'metrics']),
+      fsLabel,
+    );
+    const id = assertRuleCenterSafeId(fsItem.id, `${fsLabel}.id`);
+    if (seenFactSources.has(id)) fail(`Duplicate ruleCenter factSource id: ${id}`);
+    seenFactSources.add(id);
+    assertRuleCenterCleanLine(fsItem.label, `${fsLabel}.label`, 80);
+    if (fsItem.description !== undefined) assertRuleCenterCleanLine(fsItem.description, `${fsLabel}.description`, 300);
+    if (!RULE_CENTER_BIND_MODES.has(fsItem.bindMode)) fail(`Invalid ${fsLabel}.bindMode: ${fsItem.bindMode}`);
+    if (fsItem.acceptsObjectTypes !== undefined) {
+      assertRuleCenterIdArray(fsItem.acceptsObjectTypes, `${fsLabel}.acceptsObjectTypes`, RULE_CENTER_MAX_OBJECT_TYPES);
+    }
+    if (fsItem.acceptsLinkKeys !== undefined) {
+      assertRuleCenterIdArray(fsItem.acceptsLinkKeys, `${fsLabel}.acceptsLinkKeys`, RULE_CENTER_MAX_LINK_KEYS);
+    }
+    assertRuleCenterDeclaredAction(fsItem.fetchAction, `${fsLabel}.fetchAction`, actionMap, { requireReadOnly: true });
+    if (fsItem.maxBatchSize !== undefined && (!Number.isInteger(fsItem.maxBatchSize) || fsItem.maxBatchSize < 1 || fsItem.maxBatchSize > 500)) {
+      fail(`Invalid ${fsLabel}.maxBatchSize (expected integer 1..500)`);
+    }
+    if (
+      fsItem.cacheTtlMs !== undefined
+      && (!Number.isInteger(fsItem.cacheTtlMs) || (fsItem.cacheTtlMs !== 0 && (fsItem.cacheTtlMs < 10000 || fsItem.cacheTtlMs > 604800000)))
+    ) {
+      fail(`Invalid ${fsLabel}.cacheTtlMs (expected 0 or integer 10000..604800000)`);
+    }
+    if (fsItem.cacheScope !== undefined && fsItem.cacheScope !== 'session' && fsItem.cacheScope !== 'connection') {
+      fail(`Invalid ${fsLabel}.cacheScope (expected 'session' or 'connection')`);
+    }
+    if (fsItem.cacheTags !== undefined) {
+      if (!Array.isArray(fsItem.cacheTags) || fsItem.cacheTags.length > 8) fail(`Invalid ${fsLabel}.cacheTags`);
+      const seen = new Set();
+      for (const t of fsItem.cacheTags) {
+        if (typeof t !== 'string' || !/^[a-z0-9][a-z0-9._:-]{0,47}$/.test(t) || seen.has(t)) fail(`Invalid ${fsLabel}.cacheTags`);
+        seen.add(t);
+      }
+    }
+    if (!Array.isArray(fsItem.windows) || fsItem.windows.length === 0 || fsItem.windows.length > RULE_CENTER_MAX_WINDOWS_PER_SOURCE) {
+      fail(`Invalid ${fsLabel}.windows (must contain 1..${RULE_CENTER_MAX_WINDOWS_PER_SOURCE} items)`);
+    }
+    const seenWindows = new Set();
+    for (let w = 0; w < fsItem.windows.length; w += 1) {
+      const win = fsItem.windows[w];
+      const wLabel = `${fsLabel}.windows[${w}]`;
+      if (!isPlainObject(win)) fail(`Invalid ${wLabel}`);
+      assertRuleCenterAllowedKeys(win, new Set(['id', 'label', 'supportsCustomDays', 'supportsDateRange']), wLabel);
+      const wid = assertRuleCenterSafeId(win.id, `${wLabel}.id`);
+      if (seenWindows.has(wid)) fail(`Duplicate window id in ${fsLabel}: ${wid}`);
+      seenWindows.add(wid);
+      assertRuleCenterCleanLine(win.label, `${wLabel}.label`, 80);
+      if (win.supportsCustomDays !== undefined && typeof win.supportsCustomDays !== 'boolean') fail(`Invalid ${wLabel}.supportsCustomDays`);
+      if (win.supportsDateRange !== undefined && typeof win.supportsDateRange !== 'boolean') fail(`Invalid ${wLabel}.supportsDateRange`);
+    }
+    if (fsItem.paramsSchema !== undefined) assertRuleCenterJsonRecord(fsItem.paramsSchema, `${fsLabel}.paramsSchema`);
+    if (!Array.isArray(fsItem.metrics) || fsItem.metrics.length === 0 || fsItem.metrics.length > RULE_CENTER_MAX_METRICS_PER_SOURCE) {
+      fail(`Invalid ${fsLabel}.metrics (must contain 1..${RULE_CENTER_MAX_METRICS_PER_SOURCE} items)`);
+    }
+    const seenMetrics = new Set();
+    for (let m = 0; m < fsItem.metrics.length; m += 1) {
+      const metric = fsItem.metrics[m];
+      const mLabel = `${fsLabel}.metrics[${m}]`;
+      if (!isPlainObject(metric)) fail(`Invalid ${mLabel}`);
+      assertRuleCenterAllowedKeys(
+        metric,
+        new Set(['id', 'label', 'description', 'valueType', 'unit', 'precision', 'operators', 'bounds', 'supportsDelta', 'defaultOp', 'defaultValue']),
+        mLabel,
+      );
+      const mid = assertRuleCenterSafeId(metric.id, `${mLabel}.id`);
+      if (seenMetrics.has(mid)) fail(`Duplicate metric id in ${fsLabel}: ${mid}`);
+      seenMetrics.add(mid);
+      assertRuleCenterCleanLine(metric.label, `${mLabel}.label`, 80);
+      if (metric.description !== undefined) assertRuleCenterCleanLine(metric.description, `${mLabel}.description`, 240);
+      if (!RULE_CENTER_VALUE_TYPES.has(metric.valueType)) fail(`Invalid ${mLabel}.valueType: ${metric.valueType}`);
+      if (metric.unit !== undefined) assertRuleCenterCleanLine(metric.unit, `${mLabel}.unit`, 24);
+      if (metric.precision !== undefined && (!Number.isInteger(metric.precision) || metric.precision < 0 || metric.precision > 8)) {
+        fail(`Invalid ${mLabel}.precision`);
+      }
+      if (metric.operators !== undefined) {
+        if (!Array.isArray(metric.operators) || metric.operators.length === 0 || metric.operators.length > RULE_CENTER_COMPARE_OPS.size) {
+          fail(`Invalid ${mLabel}.operators`);
+        }
+        const seenOps = new Set();
+        for (const op of metric.operators) {
+          if (!RULE_CENTER_COMPARE_OPS.has(op) || seenOps.has(op)) fail(`Invalid ${mLabel}.operators entry: ${op}`);
+          seenOps.add(op);
+        }
+      }
+      if (metric.bounds !== undefined) {
+        validateRuleCenterMetricBounds(metric.bounds, metric.valueType, `${mLabel}.bounds`);
+      }
+      if (metric.supportsDelta !== undefined && typeof metric.supportsDelta !== 'boolean') {
+        fail(`Invalid ${mLabel}.supportsDelta`);
+      }
+      if (metric.defaultOp !== undefined) {
+        if (!RULE_CENTER_COMPARE_OPS.has(metric.defaultOp)) fail(`Invalid ${mLabel}.defaultOp: ${metric.defaultOp}`);
+        if (Array.isArray(metric.operators) && !metric.operators.includes(metric.defaultOp)) {
+          fail(`${mLabel}.defaultOp (${metric.defaultOp}) not in operators`);
+        }
+      }
+      if (metric.defaultValue !== undefined) {
+        const dv = metric.defaultValue;
+        if (typeof dv !== 'number' && typeof dv !== 'boolean' && typeof dv !== 'string') fail(`Invalid ${mLabel}.defaultValue`);
+        if (typeof dv === 'number' && !Number.isFinite(dv)) fail(`Invalid ${mLabel}.defaultValue`);
+        if (metric.valueType === 'number' && typeof dv !== 'number') fail(`Invalid ${mLabel}.defaultValue`);
+        if (metric.valueType === 'boolean' && typeof dv !== 'boolean') fail(`Invalid ${mLabel}.defaultValue`);
+        if (metric.valueType === 'string' && typeof dv !== 'string') fail(`Invalid ${mLabel}.defaultValue`);
+        if (Array.isArray(metric.bounds?.enumValues) && !metric.bounds.enumValues.some((v) => Object.is(v, dv))) {
+          fail(`${mLabel}.defaultValue not in bounds.enumValues`);
+        }
+      }
+    }
+  }
+
+  // 3. actions
+  if (!Array.isArray(meta.actions) || meta.actions.length > RULE_CENTER_MAX_ACTIONS) {
+    fail(`Invalid ${prefix}.actions (must be array with at most ${RULE_CENTER_MAX_ACTIONS} items)`);
+  }
+  const seenActions = new Set();
+  for (let i = 0; i < meta.actions.length; i += 1) {
+    const act = meta.actions[i];
+    const aLabel = `${prefix}.actions[${i}]`;
+    if (!isPlainObject(act)) fail(`Invalid ${aLabel}`);
+    assertRuleCenterAllowedKeys(
+      act,
+      new Set(['id', 'label', 'description', 'bindMode', 'acceptsObjectTypes', 'acceptsLinkKeys', 'granularity', 'maxBatchSize', 'invalidatesTags', 'action', 'sideEffect', 'paramsSchema', 'conflictsWith']),
+      aLabel,
+    );
+    const id = assertRuleCenterSafeId(act.id, `${aLabel}.id`);
+    if (seenActions.has(id)) fail(`Duplicate ruleCenter action id: ${id}`);
+    seenActions.add(id);
+    assertRuleCenterCleanLine(act.label, `${aLabel}.label`, 80);
+    if (act.description !== undefined) assertRuleCenterCleanLine(act.description, `${aLabel}.description`, 300);
+    if (!RULE_CENTER_BIND_MODES.has(act.bindMode)) fail(`Invalid ${aLabel}.bindMode: ${act.bindMode}`);
+    if (act.acceptsObjectTypes !== undefined) {
+      assertRuleCenterIdArray(act.acceptsObjectTypes, `${aLabel}.acceptsObjectTypes`, RULE_CENTER_MAX_OBJECT_TYPES);
+    }
+    if (act.acceptsLinkKeys !== undefined) {
+      assertRuleCenterIdArray(act.acceptsLinkKeys, `${aLabel}.acceptsLinkKeys`, RULE_CENTER_MAX_LINK_KEYS);
+    }
+    if (!RULE_CENTER_GRANULARITIES.has(act.granularity)) fail(`Invalid ${aLabel}.granularity: ${act.granularity}`);
+    if (act.maxBatchSize !== undefined && (!Number.isInteger(act.maxBatchSize) || act.maxBatchSize < 1 || act.maxBatchSize > 500)) {
+      fail(`Invalid ${aLabel}.maxBatchSize (expected integer 1..500)`);
+    }
+    if (act.invalidatesTags !== undefined) {
+      if (act.sideEffect !== 'write') fail(`${aLabel}.invalidatesTags is only allowed on write actions`);
+      if (!Array.isArray(act.invalidatesTags) || act.invalidatesTags.length > 8) fail(`Invalid ${aLabel}.invalidatesTags`);
+      const seen = new Set();
+      for (const t of act.invalidatesTags) {
+        if (typeof t !== 'string' || (t !== '*' && !/^[a-z0-9][a-z0-9._:-]{0,47}$/.test(t)) || seen.has(t)) {
+          fail(`Invalid ${aLabel}.invalidatesTags`);
+        }
+        seen.add(t);
+      }
+    }
+    if (act.sideEffect !== 'read' && act.sideEffect !== 'write') fail(`Invalid ${aLabel}.sideEffect: ${act.sideEffect}`);
+    assertRuleCenterDeclaredAction(act.action, `${aLabel}.action`, actionMap, { expectedSideEffect: act.sideEffect });
+    if (act.paramsSchema !== undefined) assertRuleCenterJsonRecord(act.paramsSchema, `${aLabel}.paramsSchema`);
+    if (act.conflictsWith !== undefined) {
+      const conflicts = assertRuleCenterIdArray(act.conflictsWith, `${aLabel}.conflictsWith`, RULE_CENTER_MAX_CONFLICTS, true);
+      if (conflicts.includes(id)) fail(`${aLabel}.conflictsWith cannot reference self (${id})`);
+    }
+  }
+
+  // 4. presets (optional)
+  if (meta.presets !== undefined) {
+    if (!Array.isArray(meta.presets) || meta.presets.length > RULE_CENTER_MAX_PRESETS) {
+      fail(`Invalid ${prefix}.presets (must be array with at most ${RULE_CENTER_MAX_PRESETS} items)`);
+    }
+    const seenPresets = new Set();
+    for (let i = 0; i < meta.presets.length; i += 1) {
+      const preset = meta.presets[i];
+      const pLabel = `${prefix}.presets[${i}]`;
+      if (!isPlainObject(preset)) fail(`Invalid ${pLabel}`);
+      assertRuleCenterAllowedKeys(
+        preset,
+        new Set(['id', 'label', 'description', 'defaultObjectType', 'pinnedFactSources', 'pinnedActions', 'draftSeed']),
+        pLabel,
+      );
+      const id = assertRuleCenterSafeId(preset.id, `${pLabel}.id`);
+      if (seenPresets.has(id)) fail(`Duplicate ruleCenter preset id: ${id}`);
+      seenPresets.add(id);
+      assertRuleCenterCleanLine(preset.label, `${pLabel}.label`, 80);
+      if (preset.description !== undefined) assertRuleCenterCleanLine(preset.description, `${pLabel}.description`, 300);
+      if (preset.defaultObjectType !== undefined) assertRuleCenterSafeId(preset.defaultObjectType, `${pLabel}.defaultObjectType`);
+      if (preset.pinnedFactSources !== undefined) {
+        assertRuleCenterIdArray(preset.pinnedFactSources, `${pLabel}.pinnedFactSources`, RULE_CENTER_MAX_FACT_SOURCES, true);
+      }
+      if (preset.pinnedActions !== undefined) {
+        assertRuleCenterIdArray(preset.pinnedActions, `${pLabel}.pinnedActions`, RULE_CENTER_MAX_ACTIONS, true);
+      }
+      if (preset.draftSeed !== undefined) assertRuleCenterJsonRecord(preset.draftSeed, `${pLabel}.draftSeed`);
+    }
+  }
+
+  // 5. events (optional, Spec v3.1)
+  if (meta.events !== undefined) {
+    if (!Array.isArray(meta.events) || meta.events.length > MAX_RULE_CENTER_EVENTS) {
+      fail(`Invalid ${prefix}.events (must be array with at most ${MAX_RULE_CENTER_EVENTS} items)`);
+    }
+    const seenTopics = new Set();
+    for (let i = 0; i < meta.events.length; i += 1) {
+      const ev = meta.events[i];
+      const eLabel = `${prefix}.events[${i}]`;
+      if (!isPlainObject(ev)) fail(`Invalid ${eLabel}`);
+      assertRuleCenterAllowedKeys(
+        ev,
+        new Set(['topic', 'label', 'description', 'objectType', 'linkKeys', 'fields']),
+        eLabel,
+      );
+      if (typeof ev.topic !== 'string' || !TOPIC_RE.test(ev.topic)) {
+        fail(`Invalid ${eLabel}.topic: ${ev?.topic}`);
+      }
+      if (seenTopics.has(ev.topic)) fail(`Duplicate ${eLabel}.topic: ${ev.topic}`);
+      seenTopics.add(ev.topic);
+      assertRuleCenterCleanLine(ev.label, `${eLabel}.label`, 80);
+      if (ev.description !== undefined) assertRuleCenterCleanLine(ev.description, `${eLabel}.description`, 300);
+      if (ev.objectType !== undefined) assertRuleCenterSafeId(ev.objectType, `${eLabel}.objectType`);
+      if (ev.linkKeys !== undefined) {
+        assertRuleCenterIdArray(ev.linkKeys, `${eLabel}.linkKeys`, RULE_CENTER_MAX_LINK_KEYS);
+      }
+      if (ev.fields !== undefined) {
+        if (!Array.isArray(ev.fields) || ev.fields.length > MAX_RULE_CENTER_EVENT_FIELDS) {
+          fail(`Invalid ${eLabel}.fields (must be array with at most ${MAX_RULE_CENTER_EVENT_FIELDS} items)`);
+        }
+        const seenFields = new Set();
+        for (let f = 0; f < ev.fields.length; f += 1) {
+          const fld = ev.fields[f];
+          const fLabel = `${eLabel}.fields[${f}]`;
+          if (!isPlainObject(fld)) fail(`Invalid ${fLabel}`);
+          assertRuleCenterAllowedKeys(
+            fld,
+            new Set(['id', 'label', 'description', 'valueType', 'unit', 'precision', 'operators', 'bounds', 'supportsDelta', 'defaultOp', 'defaultValue']),
+            fLabel,
+          );
+          const fid = assertRuleCenterSafeId(fld.id, `${fLabel}.id`);
+          if (seenFields.has(fid)) fail(`Duplicate field id in ${eLabel}: ${fid}`);
+          seenFields.add(fid);
+          assertRuleCenterCleanLine(fld.label, `${fLabel}.label`, 80);
+          if (fld.description !== undefined) assertRuleCenterCleanLine(fld.description, `${fLabel}.description`, 240);
+          if (!RULE_CENTER_VALUE_TYPES.has(fld.valueType)) fail(`Invalid ${fLabel}.valueType: ${fld.valueType}`);
+          if (fld.bounds !== undefined) {
+            validateRuleCenterMetricBounds(fld.bounds, fld.valueType, `${fLabel}.bounds`);
+          }
+        }
+      }
+    }
+  }
+
+  // 6. sopTemplates (optional, Spec v3.2)
+  if (meta.sopTemplates !== undefined) {
+    if (!Array.isArray(meta.sopTemplates) || meta.sopTemplates.length > RULE_CENTER_MAX_SOP_TEMPLATES) {
+      fail(`Invalid ${prefix}.sopTemplates (must be array with at most ${RULE_CENTER_MAX_SOP_TEMPLATES} items)`);
+    }
+    const seenSopTemplates = new Set();
+    for (let i = 0; i < meta.sopTemplates.length; i += 1) {
+      const id = validateSopTemplateSpec(meta.sopTemplates[i], `${prefix}.sopTemplates[${i}]`);
+      if (seenSopTemplates.has(id)) fail(`Duplicate ruleCenter sopTemplate id: ${id}`);
+      seenSopTemplates.add(id);
+    }
+  }
+}
+
+function validateRuleCenterDeclaration(raw, actionMap) {
+  if (!isPlainObject(raw)) fail('Invalid automation.ruleCenter declaration');
+  const allowedKeys = new Set(['specVersion', 'staticMetadata', 'metadataAction', 'metadataTtlSec', 'coordination', 'sopProvider']);
+  for (const key of Object.keys(raw)) {
+    if (key === 'events') {
+      fail('automation.ruleCenter has unknown field "events" (move "events" inside "automation.ruleCenter.staticMetadata.events")');
+    }
+    if (RULE_CENTER_FORBIDDEN_KEYS.has(key) || !allowedKeys.has(key)) {
+      fail(`automation.ruleCenter has unknown field "${key}"`);
+    }
+  }
+  if (raw.specVersion !== 3) {
+    fail('automation.ruleCenter.specVersion must be 3');
+  }
+  if (raw.staticMetadata === undefined && raw.metadataAction === undefined) {
+    fail('automation.ruleCenter requires at least one of staticMetadata or metadataAction');
+  }
+  if (raw.staticMetadata !== undefined) {
+    validateRuleCenterMetadata(raw.staticMetadata, actionMap, 'automation.ruleCenter.staticMetadata');
+  }
+  if (raw.metadataAction !== undefined) {
+    assertRuleCenterDeclaredAction(raw.metadataAction, 'automation.ruleCenter.metadataAction', actionMap, { requireReadOnly: true });
+  }
+  if (raw.metadataTtlSec !== undefined) {
+    if (!Number.isInteger(raw.metadataTtlSec) || raw.metadataTtlSec < RULE_CENTER_TTL_MIN_SEC || raw.metadataTtlSec > RULE_CENTER_TTL_MAX_SEC) {
+      fail(`Invalid automation.ruleCenter.metadataTtlSec (must be integer ${RULE_CENTER_TTL_MIN_SEC}..${RULE_CENTER_TTL_MAX_SEC})`);
+    }
+  }
+  if (raw.coordination !== undefined) {
+    if (!isPlainObject(raw.coordination)) fail('Invalid automation.ruleCenter.coordination');
+    assertRuleCenterAllowedKeys(
+      raw.coordination,
+      new Set(['verifyRunAction', 'reportRunAction', 'syncRuleAction', 'transferOwnerAction']),
+      'automation.ruleCenter.coordination',
+    );
+    if (raw.coordination.verifyRunAction !== undefined) {
+      assertRuleCenterDeclaredAction(
+        raw.coordination.verifyRunAction,
+        'automation.ruleCenter.coordination.verifyRunAction',
+        actionMap,
+        { requireReadOnly: true },
+      );
+    }
+    for (const hookKey of ['reportRunAction', 'syncRuleAction', 'transferOwnerAction']) {
+      if (raw.coordination[hookKey] !== undefined) {
+        assertRuleCenterDeclaredAction(
+          raw.coordination[hookKey],
+          `automation.ruleCenter.coordination.${hookKey}`,
+          actionMap,
+          {},
+        );
+      }
+    }
+  }
+  if (raw.sopProvider !== undefined) {
+    if (!isPlainObject(raw.sopProvider)) fail('Invalid automation.ruleCenter.sopProvider');
+    assertRuleCenterAllowedKeys(
+      raw.sopProvider,
+      new Set(['listAction', 'getAction', 'publishAction', 'checkUpdatesAction']),
+      'automation.ruleCenter.sopProvider',
+    );
+    assertRuleCenterDeclaredAction(
+      raw.sopProvider.listAction,
+      'automation.ruleCenter.sopProvider.listAction',
+      actionMap,
+      { requireReadOnly: true },
+    );
+    assertRuleCenterDeclaredAction(
+      raw.sopProvider.getAction,
+      'automation.ruleCenter.sopProvider.getAction',
+      actionMap,
+      { requireReadOnly: true },
+    );
+    if (raw.sopProvider.checkUpdatesAction !== undefined) {
+      assertRuleCenterDeclaredAction(
+        raw.sopProvider.checkUpdatesAction,
+        'automation.ruleCenter.sopProvider.checkUpdatesAction',
+        actionMap,
+        { requireReadOnly: true },
+      );
+    }
+    if (raw.sopProvider.publishAction !== undefined) {
+      assertRuleCenterDeclaredAction(
+        raw.sopProvider.publishAction,
+        'automation.ruleCenter.sopProvider.publishAction',
+        actionMap,
+        {},
+      );
+    }
+  }
 }
 
 function collectPluginFiles(root) {
@@ -404,6 +1236,76 @@ function validateAndCollect(pluginDir) {
         fail(`Invalid action title on ${act.name}`);
       }
       if (act.sideEffect !== 'read' && act.sideEffect !== 'write') fail(`Invalid sideEffect on ${act.name}`);
+      if (act.riskLevel !== undefined && !VALID_RISK_LEVELS.has(act.riskLevel)) {
+        fail(`Invalid riskLevel on ${act.name} (expected 'low', 'medium', or 'high')`);
+      }
+      if (act.approvalFields !== undefined) {
+        if (act.sideEffect !== 'write') {
+          fail(`approvalFields on ${act.name} is only allowed on write actions`);
+        }
+        if (!Array.isArray(act.approvalFields) || act.approvalFields.length > 8) {
+          fail(`Invalid approvalFields on ${act.name} (must be array with at most 8 items)`);
+        }
+        const SENSITIVE_APPROVAL_KEY_PATTERNS = [
+          'token', 'secret', 'password', 'passwd', 'cookie',
+          'authorization', 'apikey', 'api_key', 'session', 'credential', 'private',
+        ];
+        const isSensitiveApprovalKey = (rawKey) => {
+          const norm = String(rawKey).trim().toLowerCase().replace(/[\s-]+/g, '_');
+          if (!norm) return false;
+          const squashed = norm.replace(/_/g, '');
+          return SENSITIVE_APPROVAL_KEY_PATTERNS.some((t) => norm.includes(t) || squashed.includes(t.replace(/_/g, '')));
+        };
+        const allowedApprovalFieldKeys = new Set(['field', 'label', 'valueLabels', 'unit']);
+        const seenApprovalFields = new Set();
+        for (const af of act.approvalFields) {
+          if (!isPlainObject(af)) fail(`Invalid approvalFields entry on ${act.name}`);
+          for (const k of Object.keys(af)) {
+            if (!allowedApprovalFieldKeys.has(k)) {
+              fail(`Unexpected key "${k}" in approvalFields on ${act.name}`);
+            }
+          }
+          if (
+            typeof af.field !== 'string'
+            || !/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(af.field)
+            || af.field === '__proto__'
+            || af.field === 'constructor'
+            || af.field === 'prototype'
+            || isSensitiveApprovalKey(af.field)
+            || seenApprovalFields.has(af.field)
+          ) {
+            fail(`Invalid approvalFields.field on ${act.name}: ${af.field}`);
+          }
+          seenApprovalFields.add(af.field);
+          if (
+            typeof af.label !== 'string'
+            || !af.label.trim()
+            || af.label.trim().length > 48
+            || CTRL_OR_BIDI_RE.test(af.label)
+            || isSensitiveApprovalKey(af.label)
+          ) {
+            fail(`Invalid approvalFields.label on ${act.name}`);
+          }
+          if (af.valueLabels !== undefined) {
+            if (!isPlainObject(af.valueLabels)) fail(`Invalid approvalFields.valueLabels on ${act.name}`);
+            const entries = Object.entries(af.valueLabels);
+            if (entries.length > 32) fail(`Invalid approvalFields.valueLabels on ${act.name} (max 32 entries)`);
+            for (const [vk, vv] of entries) {
+              if (!vk || vk.length > 64 || vk === '__proto__' || vk === 'constructor' || vk === 'prototype' || CTRL_RE.test(vk)) {
+                fail(`Invalid approvalFields.valueLabels key on ${act.name}`);
+              }
+              if (typeof vv !== 'string' || !vv.trim() || vv.trim().length > 80 || CTRL_OR_BIDI_RE.test(vv)) {
+                fail(`Invalid approvalFields.valueLabels value on ${act.name}`);
+              }
+            }
+          }
+          if (af.unit !== undefined) {
+            if (typeof af.unit !== 'string' || !af.unit.trim() || af.unit.trim().length > 24 || CTRL_OR_BIDI_RE.test(af.unit)) {
+              fail(`Invalid approvalFields.unit on ${act.name}`);
+            }
+          }
+        }
+      }
       if (act.exposure !== undefined && !VALID_EXPOSURES.has(act.exposure)) fail(`Invalid exposure on ${act.name}`);
       if (act.domain !== undefined) {
         if (typeof act.domain !== 'string' || !act.domain.trim() || act.domain.trim().length > MAX_DOMAIN_LEN || CTRL_OR_BIDI_RE.test(act.domain)) {
@@ -425,6 +1327,34 @@ function validateAndCollect(pluginDir) {
       }
       if (act.timeoutMs !== undefined && (!Number.isInteger(act.timeoutMs) || act.timeoutMs < 5000 || act.timeoutMs > 300000)) {
         fail(`Invalid timeoutMs on ${act.name} (must be integer 5000..300000)`);
+      }
+      if (
+        act.cacheTtlMs !== undefined
+        && (!Number.isInteger(act.cacheTtlMs) || (act.cacheTtlMs !== 0 && (act.cacheTtlMs < 10000 || act.cacheTtlMs > 604800000)))
+      ) {
+        fail(`Invalid cacheTtlMs on ${act.name} (must be 0 or integer 10000..604800000)`);
+      }
+      if (act.cacheScope !== undefined && act.cacheScope !== 'session' && act.cacheScope !== 'connection') {
+        fail(`Invalid cacheScope on ${act.name} (expected 'session' or 'connection')`);
+      }
+      if (act.cacheTags !== undefined) {
+        if (!Array.isArray(act.cacheTags) || act.cacheTags.length > 8) fail(`Invalid cacheTags on ${act.name}`);
+        const seen = new Set();
+        for (const t of act.cacheTags) {
+          if (typeof t !== 'string' || !/^[a-z0-9][a-z0-9._:-]{0,47}$/.test(t) || seen.has(t)) fail(`Invalid cacheTags on ${act.name}`);
+          seen.add(t);
+        }
+      }
+      if (act.invalidatesTags !== undefined) {
+        if (act.sideEffect !== 'write') fail(`invalidatesTags on ${act.name} is only allowed on write actions`);
+        if (!Array.isArray(act.invalidatesTags) || act.invalidatesTags.length > 8) fail(`Invalid invalidatesTags on ${act.name}`);
+        const seen = new Set();
+        for (const t of act.invalidatesTags) {
+          if (typeof t !== 'string' || (t !== '*' && !/^[a-z0-9][a-z0-9._:-]{0,47}$/.test(t)) || seen.has(t)) {
+            fail(`Invalid invalidatesTags on ${act.name}`);
+          }
+          seen.add(t);
+        }
       }
       for (const schemaKey of ['inputSchema', 'outputSchema']) {
         if (act[schemaKey] !== undefined) {
@@ -489,14 +1419,45 @@ function validateAndCollect(pluginDir) {
       }
       const act = sl.action;
       if (!isPlainObject(act) || typeof act.type !== 'string') fail(`Invalid slot action on ${sl.id}`);
+      const checkSlotActionAllowedKeys = (allowedKeys) => {
+        for (const key of Object.keys(act)) {
+          if (!allowedKeys.has(key)) {
+            if (key === 'query' && allowedKeys.has('params')) {
+              fail(`Slot ${sl.id} action has unknown field "query" (use "params" instead)`);
+            }
+            fail(`Slot ${sl.id} action has unknown field "${key}"`);
+          }
+        }
+      };
+      const checkSlotActionStringParams = (params) => {
+        if (params === undefined) return;
+        if (!isPlainObject(params) || Object.keys(params).length > 16) {
+          fail(`Invalid slot ${sl.id} action.params (must be plain object with at most 16 string entries)`);
+        }
+        for (const [k, v] of Object.entries(params)) {
+          if (!/^[a-z0-9._-]{1,64}$/i.test(k) || typeof v !== 'string' || v.length > 500 || CTRL_RE.test(v)) {
+            fail(`Invalid slot ${sl.id} action.params entry "${k}" (values must be strings <= 500 chars)`);
+          }
+        }
+      };
       if (act.type === 'openPage') {
-        if (!pagesById.has(act.pageId)) fail(`Slot ${sl.id} openPage references missing page: ${act.pageId}`);
+        checkSlotActionAllowedKeys(new Set(['type', 'pageId', 'params']));
+        if (typeof act.pageId !== 'string' || !pagesById.has(act.pageId)) {
+          fail(`Slot ${sl.id} openPage references missing page: ${act.pageId}`);
+        }
+        checkSlotActionStringParams(act.params);
       } else if (act.type === 'openDockTab') {
-        const pg = pagesById.get(act.pageId);
+        checkSlotActionAllowedKeys(new Set(['type', 'pageId', 'params']));
+        const pg = typeof act.pageId === 'string' ? pagesById.get(act.pageId) : undefined;
         if (!pg || pg.placement !== 'dock') fail(`Slot ${sl.id} openDockTab requires dock page: ${act.pageId}`);
+        checkSlotActionStringParams(act.params);
       } else if (act.type === 'openBrowserUrl') {
+        checkSlotActionAllowedKeys(new Set(['type', 'url', 'connectorId', 'title']));
         const parsed = parseHttpsUrl(act.url, `slot ${sl.id}.action.url`);
         if (act.connectorId !== undefined) {
+          if (typeof act.connectorId !== 'string' || !ID_TOKEN_RE.test(act.connectorId)) {
+            fail(`Invalid slot ${sl.id} openBrowserUrl.connectorId: ${act.connectorId}`);
+          }
           const allowed = originsByConnector.get(act.connectorId);
           if (!allowed || !allowed.has(parsed.origin)) {
             fail(`Slot ${sl.id} openBrowserUrl origin ${parsed.origin} not in connector ${act.connectorId}.allowedOrigins`);
@@ -504,11 +1465,28 @@ function validateAndCollect(pluginDir) {
         } else if (!allConnectorOrigins.has(parsed.origin)) {
           fail(`Slot ${sl.id} openBrowserUrl origin ${parsed.origin} not in any connector allowedOrigins`);
         }
+        if (act.title !== undefined && (typeof act.title !== 'string' || !act.title.trim() || act.title.length > 80 || CTRL_RE.test(act.title))) {
+          fail(`Invalid slot ${sl.id} openBrowserUrl.title`);
+        }
       } else if (act.type === 'prefillPrompt') {
-        if (typeof act.template !== 'string' || !act.template.trim()) fail(`Invalid slot ${sl.id} prefillPrompt.template`);
+        checkSlotActionAllowedKeys(new Set(['type', 'template']));
+        if (typeof act.template !== 'string' || !act.template.trim() || act.template.length > 4000 || CTRL_RE.test(act.template)) {
+          fail(`Invalid slot ${sl.id} prefillPrompt.template`);
+        }
       } else if (act.type === 'invokeOperation') {
-        if (!actionMap.has(act.action)) fail(`Slot ${sl.id} invokeOperation references undeclared action: ${act.action}`);
-      } else if (act.type !== 'openSettings') {
+        checkSlotActionAllowedKeys(new Set(['type', 'action', 'params']));
+        if (typeof act.action !== 'string' || !actionMap.has(act.action)) {
+          fail(`Slot ${sl.id} invokeOperation references undeclared action: ${act.action}`);
+        }
+        if (act.params !== undefined && (!isPlainObject(act.params) || Object.keys(act.params).length > 32)) {
+          fail(`Invalid slot ${sl.id} invokeOperation.params`);
+        }
+      } else if (act.type === 'openSettings') {
+        checkSlotActionAllowedKeys(new Set(['type', 'section']));
+        if (act.section !== undefined && (typeof act.section !== 'string' || !ID_TOKEN_RE.test(act.section))) {
+          fail(`Invalid slot ${sl.id} openSettings.section`);
+        }
+      } else {
         fail(`Unsupported slot action type on ${sl.id}: ${act.type}`);
       }
     }
@@ -532,6 +1510,9 @@ function validateAndCollect(pluginDir) {
   // Validate automation
   if (meta.automation !== undefined) {
     if (!isPlainObject(meta.automation)) fail('Invalid automation');
+    for (const key of Object.keys(meta.automation)) {
+      if (!ALLOWED_AUTOMATION_KEYS.has(key)) fail(`Invalid automation field: ${key}`);
+    }
     for (const topic of [...(meta.automation.signals?.emits ?? []), ...(meta.automation.signals?.consumes ?? [])]) {
       if (typeof topic !== 'string' || !TOPIC_RE.test(topic)) fail(`Invalid signal topic: ${topic}`);
     }
@@ -545,6 +1526,20 @@ function validateAndCollect(pluginDir) {
       if (decl.sideEffect === 'write' && exp.access !== 'write') {
         fail(`Write capability must explicitly declare access: 'write': ${exp.name}`);
       }
+    }
+    if (meta.automation.monitors !== undefined) {
+      if (!Array.isArray(meta.automation.monitors) || meta.automation.monitors.length > 32) {
+        fail('Invalid automation.monitors (must be array with at most 32 items)');
+      }
+    }
+    if (meta.automation.templates !== undefined) {
+      if (!Array.isArray(meta.automation.templates) || meta.automation.templates.length > 16) {
+        fail('Invalid automation.templates (must be array with at most 16 items)');
+      }
+    }
+    if (meta.automation.ruleCenter !== undefined) {
+      if (contractVersion !== 2) fail('automation.ruleCenter requires compatibility.contractVersion === 2');
+      validateRuleCenterDeclaration(meta.automation.ruleCenter, actionMap);
     }
   }
 
@@ -722,6 +1717,74 @@ function validateAndCollect(pluginDir) {
         }
         if (srv.timeoutMs !== undefined && (!Number.isInteger(srv.timeoutMs) || srv.timeoutMs < 5000 || srv.timeoutMs > 300000)) {
           fail(`Invalid mcpServer ${srv.id}.timeoutMs (must be integer 5000..300000)`);
+        }
+      }
+    }
+    if (meta.contributes.messageChannels !== undefined) {
+      const channels = meta.contributes.messageChannels;
+      if (!Array.isArray(channels) || channels.length > MAX_MESSAGE_CHANNELS) {
+        fail(`Invalid contributes.messageChannels (must be array with at most ${MAX_MESSAGE_CHANNELS} items)`);
+      }
+      if (channels.length > 0 && !meta.service) {
+        fail('contributes.messageChannels requires service');
+      }
+      const seenChannelIds = new Set();
+      for (const ch of channels) {
+        if (!isPlainObject(ch)) fail('Invalid contributes.messageChannels entry');
+        for (const key of Object.keys(ch)) {
+          if (!ALLOWED_MESSAGE_CHANNEL_KEYS.has(key)) fail(`Invalid contributes.messageChannels field: ${key}`);
+        }
+        if (typeof ch.id !== 'string' || !NAMESPACE_RE.test(ch.id)) {
+          fail(`Invalid messageChannel id: ${ch?.id}`);
+        }
+        const chIdKey = ch.id.toLowerCase();
+        if (seenChannelIds.has(chIdKey)) fail(`Duplicate messageChannel id: ${ch.id}`);
+        seenChannelIds.add(chIdKey);
+        if (typeof ch.name !== 'string' || !ch.name.trim() || ch.name.trim().length > 80 || CTRL_OR_BIDI_RE.test(ch.name)) {
+          fail(`Invalid messageChannel name on ${ch.id}`);
+        }
+        if (ch.description !== undefined) {
+          if (typeof ch.description !== 'string' || !ch.description.trim() || ch.description.trim().length > 200 || CTRL_OR_BIDI_RE.test(ch.description)) {
+            fail(`Invalid messageChannel description on ${ch.id} (must be clean non-empty string <= 200 chars)`);
+          }
+        }
+        if (typeof ch.listEndpointsAction !== 'string' || !actionMap.has(ch.listEndpointsAction)) {
+          fail(`messageChannel ${ch.id} listEndpointsAction references undeclared action: ${ch.listEndpointsAction}`);
+        }
+        if (typeof ch.deliverAction !== 'string' || !actionMap.has(ch.deliverAction)) {
+          fail(`messageChannel ${ch.id} deliverAction references undeclared action: ${ch.deliverAction}`);
+        }
+        if (ch.updateDeliveryAction !== undefined && (typeof ch.updateDeliveryAction !== 'string' || !actionMap.has(ch.updateDeliveryAction))) {
+          fail(`messageChannel ${ch.id} updateDeliveryAction references undeclared action: ${ch.updateDeliveryAction}`);
+        }
+      }
+    }
+    if (meta.contributes.messageTopics !== undefined) {
+      const topics = meta.contributes.messageTopics;
+      if (!Array.isArray(topics) || topics.length > MAX_MESSAGE_TOPICS) {
+        fail(`Invalid contributes.messageTopics (must be array with at most ${MAX_MESSAGE_TOPICS} items)`);
+      }
+      const seenTopicIds = new Set();
+      for (const topic of topics) {
+        if (!isPlainObject(topic)) fail('Invalid contributes.messageTopics entry');
+        for (const key of Object.keys(topic)) {
+          if (!ALLOWED_MESSAGE_TOPIC_KEYS.has(key)) fail(`Invalid contributes.messageTopics field: ${key}`);
+        }
+        if (typeof topic.id !== 'string' || !NAMESPACE_RE.test(topic.id)) {
+          fail(`Invalid messageTopic id: ${topic?.id}`);
+        }
+        if (seenTopicIds.has(topic.id)) fail(`Duplicate messageTopic id: ${topic.id}`);
+        seenTopicIds.add(topic.id);
+        if (typeof topic.title !== 'string' || !topic.title.trim() || topic.title.trim().length > 80 || CTRL_OR_BIDI_RE.test(topic.title)) {
+          fail(`Invalid messageTopic title on ${topic.id}`);
+        }
+        if (topic.description !== undefined) {
+          if (typeof topic.description !== 'string' || !topic.description.trim() || topic.description.trim().length > 200 || CTRL_OR_BIDI_RE.test(topic.description)) {
+            fail(`Invalid messageTopic description on ${topic.id} (must be clean non-empty string <= 200 chars)`);
+          }
+        }
+        if (topic.defaultLevel !== undefined && !VALID_NOTICE_LEVELS.has(topic.defaultLevel)) {
+          fail(`Invalid messageTopic defaultLevel on ${topic.id}: ${topic.defaultLevel}`);
         }
       }
     }
@@ -1316,9 +2379,9 @@ function buildDaemonRemoteTemplate({ id, trimmedName, domain, author, connectorU
     },
     capabilities: [
       `${trimmedName} 常驻守护进程（lifecycle: daemon）与指数退避断线重连`,
-      '宿主远程通知/审批事件订阅与受控会话协同（service.remote）',
+      '统一消息中心外部通道 SPI（contributes.messageChannels）与受控远程协同（service.remote）',
     ],
-    changelog: '0.1.0 初始版本（由 ibase-plugin create --template daemon-remote 生成）',
+    changelog: '0.1.0 初始版本（由 ibase-plugin create --template daemon-remote 生成，Spec v3.1）',
     storage: { namespace: ns, schemaVersion: 1, engine: 'kv' },
     connectors: [
       {
@@ -1328,6 +2391,18 @@ function buildDaemonRemoteTemplate({ id, trimmedName, domain, author, connectorU
         allowedOrigins: [channelOrigin],
       },
     ],
+    contributes: {
+      messageChannels: [
+        {
+          id: 'default-channel',
+          name: `${trimmedName.slice(0, 56)} 推送通道`,
+          description: '通过宿主统一消息中心路由引擎接收消息投递与状态回刷（Spec v3.1 SPI）',
+          listEndpointsAction: 'channel.listEndpoints',
+          deliverAction: 'channel.deliver',
+          updateDeliveryAction: 'channel.updateDelivery',
+        },
+      ],
+    },
     service: {
       entry: 'dist/service.mjs',
       lifecycle: 'daemon',
@@ -1378,6 +2453,51 @@ function buildDaemonRemoteTemplate({ id, trimmedName, domain, author, connectorU
             type: 'object',
             properties: {
               message: { type: 'string', minLength: 1, maxLength: 500 },
+            },
+          },
+        },
+        {
+          name: 'channel.listEndpoints',
+          title: '列出可用消息投递端点',
+          sideEffect: 'read',
+          exposure: 'ui-only',
+          domain,
+          tags: ['channel', 'endpoints'],
+          description: '供宿主统一消息中心查询当前已配置且可用的外部投递端点（Spec v3.1 SPI）',
+        },
+        {
+          name: 'channel.deliver',
+          title: '投递消息至外部端点',
+          sideEffect: 'write',
+          exposure: 'ui-only',
+          domain,
+          tags: ['channel', 'deliver'],
+          description: '接收宿主统一消息中心路由后的消息投递请求（Spec v3.1 SPI）',
+          inputSchema: {
+            type: 'object',
+            required: ['deliveryId', 'endpointId', 'message'],
+            properties: {
+              deliveryId: { type: 'string', minLength: 1, maxLength: 128 },
+              endpointId: { type: 'string', minLength: 1, maxLength: 128 },
+              message: { type: 'object' },
+            },
+          },
+        },
+        {
+          name: 'channel.updateDelivery',
+          title: '原地回刷外部消息状态',
+          sideEffect: 'write',
+          exposure: 'ui-only',
+          domain,
+          tags: ['channel', 'update'],
+          description: '桌面端处理完待办或审批后原地刷新已发出的外部卡片状态（Spec v3.1 SPI）',
+          inputSchema: {
+            type: 'object',
+            required: ['externalMessageId', 'status'],
+            properties: {
+              externalMessageId: { type: 'string', minLength: 1, maxLength: 128 },
+              status: { type: 'string', minLength: 1, maxLength: 40 },
+              note: { type: 'string', maxLength: 300 },
             },
           },
         },
@@ -1487,6 +2607,42 @@ export default {
         : 'Ibase daemon remote test notification';
       ctx?.log?.info('Sending test notification', { messageLength: message.length });
       return okEnvelope({ sent: true, state: connectionState, message }, ctx);
+    },
+
+    async 'channel.listEndpoints'(_params = {}, ctx) {
+      return okEnvelope({
+        endpoints: [
+          {
+            endpointId: 'default-endpoint',
+            label: PLUGIN_ID + ' 默认推送端点',
+            channelTag: 'remote',
+            online: connectionState === 'connected',
+            boundTargetsCount: 1,
+            capabilities: ['notify', 'approval', 'question'],
+          },
+        ],
+      }, ctx);
+    },
+
+    async 'channel.deliver'(params = {}, ctx) {
+      const deliveryId = typeof params.deliveryId === 'string' ? params.deliveryId : ('del-' + Date.now());
+      ctx?.log?.info('Delivered message via SPI', {
+        deliveryId,
+        endpointId: params.endpointId,
+        title: params.message?.title,
+      });
+      return okEnvelope({
+        ok: true,
+        externalMessageId: 'ext-' + deliveryId,
+      }, ctx);
+    },
+
+    async 'channel.updateDelivery'(params = {}, ctx) {
+      ctx?.log?.info('Updated external message status via SPI', {
+        externalMessageId: params.externalMessageId,
+        status: params.status,
+      });
+      return okEnvelope({ ok: true }, ctx);
     },
   },
 
@@ -1662,6 +2818,7 @@ export function createPluginScaffold({
   outDir,
   connectorUrl,
   template = 'action-suite',
+  withRuleCenter = false,
   force = false,
 }) {
   if (!id || !PLUGIN_ID_RE.test(id)) fail('Invalid --id (use lowercase letters, digits, ., _, -)');
@@ -1709,7 +2866,7 @@ export function createPluginScaffold({
   const pkg = {
     name: `@ibase-community/${id}`,
     version: '0.1.0',
-    description: `${trimmedName} - Ibase Spec v2.4 business plugin (${domain})`,
+    description: `${trimmedName} - Ibase Spec v3.1 business plugin (${domain})`,
     author: author.trim(),
     license: 'MIT',
     private: true,
@@ -1719,7 +2876,7 @@ export function createPluginScaffold({
   };
 
   const manifest = {
-    $schema: 'https://ibase.dev/schemas/plugin.v2.4.schema.json',
+    $schema: 'https://ibase.dev/schemas/plugin.v3.1.schema.json',
     id,
     name: trimmedName,
     summary: `${trimmedName} 业务插件（${domain}）`,
@@ -1735,8 +2892,9 @@ export function createPluginScaffold({
     capabilities: [
       `${trimmedName} 工作台只读卡片与专页`,
       '模块化 Node 24 零依赖服务进程（dist/service/ 按职责分层 + 10 类标准错误码 + ctx.log 结构化日志）',
+      ...(withRuleCenter ? ['Spec v3.1 规则中心 L2 接入（4 积木对象本体 + 批量取数 + 标签缓存）'] : []),
     ],
-    changelog: '0.1.0 初始版本（由 ibase-plugin create 生成）',
+    changelog: '0.1.0 初始版本（由 ibase-plugin create 生成，Spec v3.1）',
     storage: { namespace: id.slice(0, 64), schemaVersion: 1, engine: 'both' },
     ...(connectorUrl ? {
       connectors: [{
@@ -1745,6 +2903,63 @@ export function createPluginScaffold({
         loginUrl: connectorUrl,
         allowedOrigins: [connectorOrigin],
       }],
+    } : {}),
+    ...(withRuleCenter ? {
+      automation: {
+        ruleCenter: {
+          specVersion: 3,
+          staticMetadata: {
+            schemaVersion: 3,
+            revision: '0.1.0',
+            objectTypes: [
+              {
+                id: 'item',
+                label: '业务对象',
+                description: '规则中心可监控的业务对象示例',
+                linkKeys: ['external_id'],
+                selectorAction: 'rules.selectObjects',
+                detailPageId: 'overview',
+              },
+            ],
+            factSources: [
+              {
+                id: 'item_metrics',
+                label: '对象实时指标',
+                description: '按对象批量拉取核心数值指标（带 Spec v3.1 缓存策略示例）',
+                bindMode: 'by_object',
+                acceptsObjectTypes: ['item'],
+                acceptsLinkKeys: ['external_id'],
+                fetchAction: 'rules.fetchFacts',
+                cacheTtlMs: 300000,
+                cacheScope: 'connection',
+                cacheTags: ['items'],
+                windows: [{ id: 'snapshot', label: '当前实时' }],
+                metrics: [
+                  {
+                    id: 'pending_count',
+                    label: '待处理数量',
+                    valueType: 'number',
+                    unit: '条',
+                    bounds: { min: 0 },
+                    defaultOp: 'GTE',
+                    defaultValue: 5,
+                  },
+                ],
+              },
+            ],
+            actions: [],
+            presets: [
+              {
+                id: 'pending-alert',
+                label: '待处理积压提醒',
+                description: '当业务对象待处理数量达到阈值时发送提醒',
+                defaultObjectType: 'item',
+                pinnedFactSources: ['item_metrics'],
+              },
+            ],
+          },
+        },
+      },
     } : {}),
     service: {
       entry: 'dist/service/index.mjs',
@@ -1757,6 +2972,9 @@ export function createPluginScaffold({
           exposure: 'agent',
           domain,
           tags: ['概览', '指标', 'overview', 'metrics'],
+          cacheTtlMs: 60000,
+          cacheScope: 'connection',
+          cacheTags: ['items'],
           description: '返回工作台指标卡片与概览页只读汇总指标',
           inputSchema: {
             type: 'object',
@@ -1770,6 +2988,7 @@ export function createPluginScaffold({
           exposure: 'agent',
           domain,
           tags: ['备注', '记录', 'note', 'record'],
+          invalidatesTags: ['items'],
           description: '经宿主审批后将备注写入隔离存储',
           inputSchema: {
             type: 'object',
@@ -1780,6 +2999,47 @@ export function createPluginScaffold({
             },
           },
         },
+        ...(withRuleCenter ? [
+          {
+            name: 'rules.selectObjects',
+            title: '选择规则监控对象',
+            sideEffect: 'read',
+            exposure: 'agent',
+            domain,
+            tags: ['rules', 'objects'],
+            description: '供宿主规则中心分页搜索与勾选监控对象（Spec v3.1）',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                objectType: { type: 'string' },
+                query: { type: 'string' },
+                page: { type: 'integer', minimum: 1 },
+                pageSize: { type: 'integer', minimum: 1, maximum: 100 },
+              },
+            },
+          },
+          {
+            name: 'rules.fetchFacts',
+            title: '批量拉取规则事实指标',
+            sideEffect: 'read',
+            exposure: 'agent',
+            domain,
+            tags: ['rules', 'facts'],
+            description: '供宿主规则中心批量拉取对象指标（Spec v3.1）',
+            inputSchema: {
+              type: 'object',
+              required: ['factSourceId'],
+              properties: {
+                ruleId: { type: 'string' },
+                runId: { type: 'string' },
+                factSourceId: { type: 'string' },
+                window: { type: 'object' },
+                metricIds: { type: 'array', items: { type: 'string' } },
+                targets: { type: 'array', items: { type: 'object' } },
+              },
+            },
+          },
+        ] : []),
       ],
     },
     ui: {
@@ -1873,15 +3133,58 @@ export async function saveRecordNote(params = {}, ctx) {
 
   const serviceIndexMjs = `// Ibase Spec v2.2+ 业务插件薄入口（仅做模块装配与生命周期托管，禁止把全部业务逻辑堆在单文件中）。
 import { getOverviewMetrics } from './modules/overview.mjs';
-import { saveRecordNote } from './modules/notes.mjs';
+import { saveRecordNote } from './modules/notes.mjs';${withRuleCenter ? "\nimport { selectRuleObjects, fetchRuleFacts } from './modules/rules.mjs';" : ''}
 
 export default {
   actions: {
     getOverviewMetrics,
-    saveRecordNote,
+    saveRecordNote,${withRuleCenter ? "\n    'rules.selectObjects': selectRuleObjects,\n    'rules.fetchFacts': fetchRuleFacts," : ''}
   },
   async dispose() {},
 };
+`;
+
+  const rulesModMjs = `// Spec v3.1 规则中心对象选择器与批量取数模块（按需扩展真实业务数据源）。
+import { NOTES_KEY, okEnvelope, PLUGIN_ID } from '../shared/envelope.mjs';
+
+export async function selectRuleObjects(params = {}, ctx) {
+  const query = typeof params.query === 'string' ? params.query.trim().toLowerCase() : '';
+  const allItems = [
+    {
+      ref: {
+        pluginId: PLUGIN_ID,
+        objectType: 'item',
+        objectId: 'demo-item-1',
+        label: '示例业务对象 #1',
+      },
+      linkValues: { external_id: 'demo-item-1' },
+    },
+  ];
+  const filtered = query
+    ? allItems.filter((item) => item.ref.label.toLowerCase().includes(query) || item.ref.objectId.includes(query))
+    : allItems;
+  return okEnvelope({ items: filtered, total: filtered.length, hasMore: false }, 30, ctx);
+}
+
+export async function fetchRuleFacts(params = {}, ctx) {
+  const notes = (await ctx?.storage?.get?.(NOTES_KEY)) || {};
+  const count = Object.keys(notes).length;
+  const targets = Array.isArray(params.targets) ? params.targets : [];
+  const byObject = {};
+  for (const t of targets) {
+    if (!t?.objectKey) continue;
+    byObject[t.objectKey] = {
+      ...(t.ref ? { ref: t.ref } : {}),
+      metrics: {
+        pending_count: { value: count, status: 'ok' },
+      },
+    };
+  }
+  return okEnvelope({
+    factStatus: 'VALID',
+    byObject,
+  }, 60, ctx);
+}
 `;
 
   const overviewHtml = `<!DOCTYPE html>
@@ -1951,6 +3254,9 @@ ibase-plugin pack . --out ./${id}-0.1.0.zip
   writeLf(path.join(targetDir, 'dist', 'service', 'shared', 'envelope.mjs'), envelopeMjs);
   writeLf(path.join(targetDir, 'dist', 'service', 'modules', 'overview.mjs'), overviewModMjs);
   writeLf(path.join(targetDir, 'dist', 'service', 'modules', 'notes.mjs'), notesModMjs);
+  if (withRuleCenter) {
+    writeLf(path.join(targetDir, 'dist', 'service', 'modules', 'rules.mjs'), rulesModMjs);
+  }
   writeLf(path.join(targetDir, 'dist', 'ui', 'overview.html'), overviewHtml);
   writeLf(path.join(targetDir, 'dist', 'ui', 'overview.js'), overviewJs);
   writeLf(path.join(targetDir, 'README.md'), readme);
@@ -1994,7 +3300,7 @@ export function initPluginWorkspace({
   domain = 'general',
   author = 'Ibase Developer',
   clientPath,
-  sdkVersion = '^2.4.0',
+  sdkVersion = '^3.1.0',
   force = false,
 } = {}) {
   const root = path.resolve(targetDir);
@@ -2292,11 +3598,11 @@ function parseFlags(args) {
 }
 
 function printHelp() {
-  console.log(`ibase-plugin (Ibase Spec v2.4 SDK CLI)
+  console.log(`ibase-plugin (Ibase Spec v3.1 SDK CLI)
 
 Usage:
   ibase-plugin init-workspace [targetDir] [--name "<Workspace>"] [--first-plugin <id>] [--first-name "<Name>"] [--domain <domain>] [--client <path>] [--force]
-  ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--template <action-suite|pure-mcp|model-provider|daemon-remote|agent-profile>] [--with-connector <httpsUrl>] [--out <dir>] [--force]
+  ibase-plugin create --id <id> --name "<Name>" --domain <ecommerce|office|knowledge|dev|general> [--template <action-suite|pure-mcp|model-provider|daemon-remote|agent-profile>] [--with-rule-center] [--with-connector <httpsUrl>] [--out <dir>] [--force]
   ibase-plugin validate <pluginDir>
   ibase-plugin pack <pluginDir> [--out <file.zip>]
   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
@@ -2351,6 +3657,7 @@ async function main() {
       outDir: flags.out || positionals[0],
       connectorUrl: flags['with-connector'],
       template: flags.template !== undefined ? flags.template : 'action-suite',
+      withRuleCenter: flags['with-rule-center'] === true,
       force: flags.force === true,
     });
     console.log(`CREATED ${res.id}@${res.version} [${res.template}] (${res.fileCount} files, ${res.totalBytes} bytes) -> ${res.dir}`);
