@@ -141,7 +141,7 @@
           },
           "loginUrl": {
             "type": "string",
-            "pattern": "^https://",
+            "pattern": "^https?://",
             "maxLength": 2048
           },
           "allowedOrigins": {
@@ -151,7 +151,7 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^https://"
+              "pattern": "^https?://"
             }
           },
           "accountField": {
@@ -445,7 +445,7 @@
                       "type": { "const": "openBrowserUrl" },
                       "url": {
                         "type": "string",
-                        "pattern": "^https://",
+                        "pattern": "^https?://",
                         "maxLength": 2048
                       },
                       "connectorId": {

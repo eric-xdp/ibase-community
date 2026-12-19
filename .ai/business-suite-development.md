@@ -203,7 +203,7 @@ ibase-plugin create --template <template> [--with-rule-center] --id <plugin-id> 
 ```
 
 - **统一消息通道 SPI（Spec v3.1 首选）**：外部 IM / 邮件 / Webhook 通道插件须通过 `contributes.messageChannels[]`（`listEndpointsAction` / `deliverAction` / `updateDeliveryAction?`）对接宿主统一消息中心路由与免打扰引擎，**严禁在插件内再重复维护推送级别过滤与免打扰时段**（旧 `onHostEvent('notification')` 广播仅保留存量兼容）。
-- **安全前提**：凡在 `service.remote.controls` 中声明 `channel_secrets`，**必须**在 `connectors[].allowedOrigins` 显式声明合法 HTTPS 域名白名单。
+- **安全前提**：凡在 `service.remote.controls` 中声明 `channel_secrets`，**必须**在 `connectors[].allowedOrigins` 显式声明合法 `http://` / `https://` 源白名单（与 `plugin.schema.json` 的 `^https?://` 约束一致）。
 - **断线重连与端到端幂等**：内置指数退避重连 + 心跳超时检测；入站消息、远程审批确认与出站投递回执须基于 `deliveryId` / 外部消息 ID 持久化去重。
 
 ### 3.5 专家角色 & 技能包插件（`agent-profile`）

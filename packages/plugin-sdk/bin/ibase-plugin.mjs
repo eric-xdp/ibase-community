@@ -190,6 +190,159 @@ function writeLf(filePath, content) {
   writeFileSync(filePath, normalized.endsWith('\n') ? normalized : `${normalized}\n`, 'utf8');
 }
 
+const SDK_CLOUD_METADATA_HOST_SUFFIXES = [
+  'metadata.google.internal',
+  'metadata.goog',
+  'metadata.azure.internal',
+  'metadata.tencentyun.com',
+];
+
+function normalizeSdkHostname(rawHostname) {
+  let host = String(rawHostname || '').trim().toLowerCase();
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.slice(1, -1);
+  }
+  const zoneIdx = host.indexOf('%');
+  if (zoneIdx !== -1) {
+    host = host.slice(0, zoneIdx);
+  }
+  return host.replace(/\.+$/, '');
+}
+
+function parseSdkIpv4Parts(host) {
+  const parts = host.split('.');
+  if (parts.length !== 4) return null;
+  const nums = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const n = Number(part);
+    if (n < 0 || n > 255) return null;
+    nums.push(n);
+  }
+  return nums;
+}
+
+function parseSdkIpv6Groups(host) {
+  if (!host.includes(':')) return null;
+  let normalized = host;
+  const lastColon = normalized.lastIndexOf(':');
+  if (lastColon !== -1 && normalized.includes('.')) {
+    const v4 = parseSdkIpv4Parts(normalized.slice(lastColon + 1));
+    if (!v4) return null;
+    const high = ((v4[0] << 8) | v4[1]).toString(16);
+    const low = ((v4[2] << 8) | v4[3]).toString(16);
+    normalized = `${normalized.slice(0, lastColon + 1)}${high}:${low}`;
+  }
+  const doubleColonParts = normalized.split('::');
+  if (doubleColonParts.length > 2) return null;
+  const parseSide = (side) => {
+    if (!side) return [];
+    const tokens = side.split(':');
+    const out = [];
+    for (const token of tokens) {
+      if (!/^[0-9a-f]{1,4}$/.test(token)) return null;
+      out.push(parseInt(token, 16));
+    }
+    return out;
+  };
+  if (doubleColonParts.length === 1) {
+    const groups = parseSide(doubleColonParts[0]);
+    return groups && groups.length === 8 ? groups : null;
+  }
+  const left = parseSide(doubleColonParts[0]);
+  const right = parseSide(doubleColonParts[1]);
+  if (!left || !right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array(missing).fill(0), ...right];
+}
+
+function extractSdkEmbeddedIpv4(groups) {
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && (g5 === 0xffff || (g5 === 0 && (g6 !== 0 || g7 > 1)))) {
+    return [g6 >> 8, g6 & 0xff, g7 >> 8, g7 & 0xff];
+  }
+  return null;
+}
+
+function isSdkLoopbackHost(hostname) {
+  const host = normalizeSdkHostname(hostname);
+  if (!host) return false;
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const ipv4 = parseSdkIpv4Parts(host);
+  if (ipv4) return ipv4[0] === 127;
+  const ipv6 = parseSdkIpv6Groups(host);
+  if (ipv6) {
+    if (ipv6[0] === 0 && ipv6[1] === 0 && ipv6[2] === 0 && ipv6[3] === 0 && ipv6[4] === 0 && ipv6[5] === 0 && ipv6[6] === 0 && ipv6[7] === 1) {
+      return true;
+    }
+    const embedded = extractSdkEmbeddedIpv4(ipv6);
+    if (embedded) return embedded[0] === 127;
+  }
+  return false;
+}
+
+function isSdkCloudMetadataOrUnsafeHost(hostname) {
+  const host = normalizeSdkHostname(hostname);
+  if (!host) return true;
+  if (SDK_CLOUD_METADATA_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) {
+    return true;
+  }
+  const checkIpv4Unsafe = (parts) => {
+    const [a, b, c, d] = parts;
+    if (a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 100 && b === 100 && c === 100 && d === 200) return true;
+    return false;
+  };
+  const ipv4 = parseSdkIpv4Parts(host);
+  if (ipv4) return checkIpv4Unsafe(ipv4);
+  const ipv6 = parseSdkIpv6Groups(host);
+  if (ipv6) {
+    const [g0, g1, g2, g3, g4, g5, g6, g7] = ipv6;
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && g7 === 0) {
+      return true;
+    }
+    if ((g0 & 0xffc0) === 0xfe80) return true;
+    if (g0 === 0xfd00 && g1 === 0x0ec2 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && g7 === 0x0254) {
+      return true;
+    }
+    const embedded = extractSdkEmbeddedIpv4(ipv6);
+    if (embedded) return checkIpv4Unsafe(embedded);
+  }
+  return false;
+}
+
+function parseConnectorUrl(raw, label) {
+  if (typeof raw !== 'string' || !raw.trim() || raw.length > 2048 || /[\s\\\u0000-\u001f\u007f]/u.test(raw)) {
+    fail(`Invalid ${label}`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    fail(`Invalid ${label}: malformed URL`);
+  }
+  if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.hostname || parsed.username || parsed.password) {
+    fail(`Invalid ${label}: must be http:// or https:// without credentials`);
+  }
+  if (isSdkCloudMetadataOrUnsafeHost(parsed.hostname)) {
+    fail(`Invalid ${label}: forbidden cloud metadata or unsafe host`);
+  }
+  if (parsed.protocol === 'http:' && isSdkLoopbackHost(parsed.hostname)) {
+    fail(`Invalid ${label}: loopback http:// is not allowed in plugin manifest`);
+  }
+  return parsed;
+}
+
+function parseConnectorOrigin(raw, label) {
+  const parsed = parseConnectorUrl(raw, label);
+  if ((parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) {
+    fail(`Invalid ${label}: origin must not include path, query, or hash`);
+  }
+  return parsed.origin;
+}
+
 function parseHttpsUrl(raw, label) {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 2048 || CTRL_RE.test(raw)) {
     fail(`Invalid ${label}`);
@@ -1172,14 +1325,15 @@ function validateAndCollect(pluginDir) {
       if (typeof conn.name !== 'string' || !conn.name.trim() || CTRL_RE.test(conn.name)) {
         fail(`Invalid connector name: ${conn.id}`);
       }
-      parseHttpsUrl(conn.loginUrl, `connector ${conn.id}.loginUrl`);
-      const connOrigins = new Set();
+      const loginParsed = parseConnectorUrl(conn.loginUrl, `connector ${conn.id}.loginUrl`);
+      const connOrigins = new Set([loginParsed.origin]);
+      allConnectorOrigins.add(loginParsed.origin);
       if (conn.allowedOrigins !== undefined) {
         if (!Array.isArray(conn.allowedOrigins) || conn.allowedOrigins.length > 32) {
           fail(`Invalid connector ${conn.id}.allowedOrigins`);
         }
         for (const rawOrigin of conn.allowedOrigins) {
-          const origin = parseHttpsOrigin(rawOrigin, `connector ${conn.id}.allowedOrigins`);
+          const origin = parseConnectorOrigin(rawOrigin, `connector ${conn.id}.allowedOrigins`);
           connOrigins.add(origin);
           allConnectorOrigins.add(origin);
         }
@@ -1462,7 +1616,7 @@ function validateAndCollect(pluginDir) {
         checkSlotActionStringParams(act.params);
       } else if (act.type === 'openBrowserUrl') {
         checkSlotActionAllowedKeys(new Set(['type', 'url', 'connectorId', 'title']));
-        const parsed = parseHttpsUrl(act.url, `slot ${sl.id}.action.url`);
+        const parsed = parseConnectorUrl(act.url, `slot ${sl.id}.action.url`);
         if (act.connectorId !== undefined) {
           if (typeof act.connectorId !== 'string' || !ID_TOKEN_RE.test(act.connectorId)) {
             fail(`Invalid slot ${sl.id} openBrowserUrl.connectorId: ${act.connectorId}`);
@@ -2899,7 +3053,9 @@ export function createPluginScaffold({
 
   let connectorOrigin;
   if (connectorUrl) {
-    const parsed = parseHttpsUrl(connectorUrl, '--with-connector');
+    const parsed = (template === 'pure-mcp' || template === 'model-provider')
+      ? parseHttpsUrl(connectorUrl, '--with-connector')
+      : parseConnectorUrl(connectorUrl, '--with-connector');
     connectorOrigin = parsed.origin;
   }
 
