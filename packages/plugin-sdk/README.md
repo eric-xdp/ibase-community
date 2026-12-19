@@ -70,7 +70,7 @@ Ibase.exe --dev-plugin "D:\work\my-biz-suite"
 
 | 导入路径 | 用途 |
 | --- | --- |
-| `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`RULE_FACT_STATUS`、`STANDARD_RULE_LINK_KEYS`、`okEnvelope`、`errEnvelope`、`okRuleObjects`、`okRuleFacts`、`okRuleVerifyProceed/Skip/Stale`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
+| `@ibase/plugin-sdk/runtime` | 零依赖运行期 Helper（可安全打包进 `dist/service.mjs`）：`CONTROL_ERROR_CODES`（10 类）、`LEDGER_STATUS`（四态写台账）、`RULE_FACT_STATUS`、`PLUGIN_MESSAGE_ACTION_KINDS`（6 类消息可执行动作）、`STANDARD_RULE_LINK_KEYS`、`okEnvelope`、`errEnvelope`、`okRuleObjects`、`okRuleFacts`、`okRuleVerifyProceed/Skip/Stale`、`classifyError`、`normalizePagination`、`getPluginLogger`、`validateActionParamsAgainstSchema` |
 | `@ibase/plugin-sdk/swr` | 零依赖可选轻量 SWR 后台同步协调器（`inFlight` 去重、分级 TTL、结构指纹 Diff、失败退避），**仅限低频字典、类目树、账号/连接健康态与小型只读快照** |
 | `@ibase/plugin-sdk/testing` | 100% 脱离 `clientRoot` 的 Node 24 测试底座：`createMemorySqliteDb`、`createRouteFetchMock`、`evaluateTriStateStandalone`、`invokeActionWithContract`、`createPluginServiceContext`（含 `ctx.dataset` / `ctx.messages.publish` / `ctx.runtime.rules.invalidateMetadata` 离线模拟），以及契约助手 **`assertRuleCenterContract`**、**`assertMessageChannelContract`**、**`assertModelProviderContract`**、**`assertMcpServerManifestContract`**、**`createMockMcpHttpServer`** |
 | `@ibase/plugin-sdk/i18n` | 零依赖中英双语运行期桥接（与宿主 `/_host/i18n.js` 实时联动） |

@@ -15,10 +15,89 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  PLUGIN_MESSAGE_ACTION_KINDS,
   RULE_FACT_STATUSES,
   isHardCircuitBreakCode,
   validateActionParamsAgainstSchema,
 } from './runtime.mjs';
+
+const PLUGIN_MESSAGE_ACTION_KIND_SET = new Set(PLUGIN_MESSAGE_ACTION_KINDS);
+const VALID_HOST_VIEWS = new Set(['tasks', 'settings', 'conversation']);
+const CONN_ID_RE = /^[a-z0-9][a-z0-9_-]{1,63}$/;
+const TOKEN_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
+
+function validateMockMessageAction(action) {
+  if (!isObj(action)) throw new Error('IBASE_NOTIFICATION_INVALID: notify.action');
+  if (typeof action.kind !== 'string' || !PLUGIN_MESSAGE_ACTION_KIND_SET.has(action.kind)) {
+    throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.kind');
+  }
+  if (typeof action.label !== 'string' || !action.label.trim() || action.label.trim().length > 24) {
+    throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.label');
+  }
+  if (action.autoResolve !== undefined && typeof action.autoResolve !== 'boolean') {
+    throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.autoResolve');
+  }
+  if (action.kind === 'askAi') {
+    if (!isObj(action.aiPayload) || typeof action.aiPayload.prompt !== 'string' || !action.aiPayload.prompt.trim()) {
+      throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.aiPayload.prompt');
+    }
+    return;
+  }
+  if (action.kind === 'invokeAction') {
+    if (typeof action.target !== 'string' || !TOKEN_RE.test(action.target)) {
+      throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.target');
+    }
+    if (action.actionPayload !== undefined) {
+      if (!isObj(action.actionPayload)) throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.actionPayload');
+      if (action.actionPayload.connectionId !== undefined && (typeof action.actionPayload.connectionId !== 'string' || !CONN_ID_RE.test(action.actionPayload.connectionId))) {
+        throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.actionPayload.connectionId');
+      }
+      if (action.actionPayload.params !== undefined && !isObj(action.actionPayload.params)) {
+        throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.actionPayload.params');
+      }
+    }
+    return;
+  }
+  if (action.kind === 'openConnectionLogin') {
+    if (action.target !== undefined && (typeof action.target !== 'string' || !CONN_ID_RE.test(action.target))) {
+      throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.target');
+    }
+    return;
+  }
+  if (action.kind === 'openHostView') {
+    if (typeof action.target !== 'string' || !VALID_HOST_VIEWS.has(action.target)) {
+      throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.openHostView');
+    }
+    return;
+  }
+  if (typeof action.target !== 'string' || !TOKEN_RE.test(action.target)) {
+    throw new Error('IBASE_NOTIFICATION_INVALID: notify.action.target');
+  }
+}
+
+function validateMockMessagePublishInput(input) {
+  if (!isObj(input)) throw new Error('IBASE_NOTIFICATION_INVALID: message');
+  if (typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 120) {
+    throw new Error('IBASE_NOTIFICATION_INVALID: message.title');
+  }
+  if (input.kind !== undefined && input.kind !== 'notice' && input.kind !== 'actionable') {
+    throw new Error('IBASE_NOTIFICATION_INVALID: message.kind');
+  }
+  let normalizedActions = [];
+  if (input.actions !== undefined) {
+    if (!Array.isArray(input.actions) || input.actions.length > 4) {
+      throw new Error('IBASE_NOTIFICATION_INVALID: message.actions');
+    }
+    for (const act of input.actions) validateMockMessageAction(act);
+    normalizedActions = input.actions;
+  } else if (input.action !== undefined) {
+    validateMockMessageAction(input.action);
+    normalizedActions = [input.action];
+  }
+  if (input.kind === 'actionable' && normalizedActions.length === 0) {
+    throw new Error('IBASE_NOTIFICATION_INVALID: message.actions required for actionable message');
+  }
+}
 
 export function createMemorySqliteDb() {
   const db = new DatabaseSync(':memory:');
@@ -330,6 +409,8 @@ export async function createPluginServiceContext(options = {}) {
     capabilityQueryFn,
     capabilityInvokeFn,
     aiCompleteFn,
+    aiGenerateImageFn,
+    aiEditImageFn,
     exportedCookiesByConnection = {},
     workspacePath,
   } = options;
@@ -757,6 +838,40 @@ export async function createPluginServiceContext(options = {}) {
           meta: { fetchedAt: new Date().toISOString() },
         };
       },
+      async generateImage(input) {
+        aiCalls.push({ kind: 'generateImage', ...input });
+        if (typeof aiGenerateImageFn === 'function') return aiGenerateImageFn(input);
+        return {
+          ok: true,
+          data: {
+            images: [{
+              dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+              mimeType: 'image/png',
+            }],
+            model: input?.modelId || 'mock-image-model',
+            provider: input?.provider || 'mock',
+            durationMs: 1,
+          },
+          meta: { fetchedAt: new Date().toISOString() },
+        };
+      },
+      async editImage(input) {
+        aiCalls.push({ kind: 'editImage', ...input });
+        if (typeof aiEditImageFn === 'function') return aiEditImageFn(input);
+        return {
+          ok: true,
+          data: {
+            images: [{
+              dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+              mimeType: 'image/png',
+            }],
+            model: input?.modelId || 'mock-image-model',
+            provider: input?.provider || 'mock',
+            durationMs: 1,
+          },
+          meta: { fetchedAt: new Date().toISOString() },
+        };
+      },
     },
     remote: {
       async grantStatus() { return { granted: false, declared: null, grant: null }; },
@@ -840,6 +955,7 @@ export async function createPluginServiceContext(options = {}) {
     },
     messages: {
       async publish(input) {
+        validateMockMessagePublishInput(input);
         const id = `msg_${publishedMessages.length + 1}`;
         publishedMessages.push({ id, ...input, publishedAt: new Date().toISOString() });
         return { accepted: true, id };

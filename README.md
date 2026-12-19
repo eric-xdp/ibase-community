@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/banner-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="./.github/assets/banner-light.svg" />
-      <img alt="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.3 · 权威规范 · 社区发现索引" src="./.github/assets/banner-dark.svg" width="100%" />
+      <img alt="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.4 · 权威规范 · 社区发现索引" src="./.github/assets/banner-dark.svg" width="100%" />
     </picture>
   </a>
 
@@ -11,7 +11,7 @@
 
   <p>
     <a href="./packages/plugin-sdk">
-      <img alt="@ibase/plugin-sdk 3.2.3" src="https://img.shields.io/badge/%40ibase%2Fplugin--sdk-3.2.3-5250ff?style=for-the-badge&labelColor=0d1024" />
+      <img alt="@ibase/plugin-sdk 3.2.4" src="https://img.shields.io/badge/%40ibase%2Fplugin--sdk-3.2.4-5250ff?style=for-the-badge&labelColor=0d1024" />
     </a>
     <a href="./.ai/README.md">
       <img alt="Spec v3.2" src="https://img.shields.io/badge/Spec-v3.2-6e6bff?style=for-the-badge&labelColor=0d1024" />
@@ -99,7 +99,8 @@ Ibase.exe --dev-plugin "C:\path\to\plugins\my-suite"
 - **20 个固定元工具 Meta-MCP 总线**：无论安装多少插件（每插件上限 500 动作）与外部联邦 MCP，顶层工具始终收敛为常数级 **20 个**（插件发现与执行 5、数据集读写聚合 2、跨引擎角色与技能 4、待办与引擎能力 2、子代理协同 3、规则与 SOP 2、Creator Studio 2），彻底杜绝上下文膨胀。
 - **规则中心 v3.2 与自动化方案（SOP）内核**：运行期未命中严格 0 Token；新增动作锚点 `delta_since_last_action` 与对象级防失控台账；支持授权前置去审批、4 态非对称生命周期（`active` / `draining` / `paused` / `archived`）、三层分离 3-Way Merge 热升级与蓝绿切流、静态 `sopTemplates[]` 与团队模板库 `sopProvider` SPI。
 - **通用数据集 3 字段缓存与零 Token 二次聚合**：仅需声明 `cacheTtlMs` / `cacheScope` / `cacheTags[]` ↔ `invalidatesTags[]`，即获连接级 Tag-Epoch 精准写失效、超集 Single-Flight 复用、`> 16 KiB` 自动落盘 `dataRef` 及本地 `groupBy` + `ratio` 二次聚合。
-- **SDK 3.2.3 人话写审批（`approvalFields` / `previewDiff`）**：写动作支持清单级 `approvalFields[]`（静态人话字段与枚举标签映射）与运行期 `previewDiff`（`beforeLabel`/`afterLabel`、`{ value, label }`、`displayFields[]`），主视图只讲清晰业务语言，技术参数自动折叠、敏感键自动脱敏，并与四态写台账（`LEDGER_STATUS`）与 10 类标准错误码闭环。
+- **SDK 3.2.4 人话写审批（`approvalFields` / `previewDiff` / `supportsDryRunPreview`）**：写动作支持清单级 `approvalFields[]`（静态人话字段与枚举标签映射）、`supportsDryRunPreview: true` 宿主托管写前预演审批与运行期 `previewDiff`（`beforeLabel`/`afterLabel`、`{ value, label }`、`displayFields[]`），主视图只讲清晰业务语言，技术参数自动折叠、敏感键自动脱敏，并与四态写台账（`LEDGER_STATUS`）及 10 类标准错误码闭环。
+- **统一消息中心可执行闭环与操作指南基座（Spec v3.2.4）**：`ctx.messages.publish` 与 `window.ibasePlugin.messages.publish` 对需处理告警/待办强制要求 `kind: 'actionable'`（1–4 个动作，覆盖 `openPage` / `openDockTab` / `openHostView` / `askAi` / `invokeAction` + `autoResolve` / `openConnectionLogin`），直接处理写动作完整受宿主风控与只读护栏保护；支持 `contributes.docs[]` 声明最多 24 篇插件内 Markdown 操作指南（`ibase-plugin validate` 强校验）。
 - **6 类对话内富交互卡片（`ibase-card`）**：支持 `kpi` / `table` / `form` / `playbook` / `detail` / `list`，`table`/`list` 可直绑 `datasetRef` 实现零幻觉渲染，按钮与批量操作支持 `directAction` 零模型往返直调。
 - **Creator Mode（创作工坊）**：内置浏览器脱敏探索探针 + `ibase_studio_inspect` / `ibase_studio_apply` 暂存区双门禁预检 + 350ms 原地热挂载实测与一键导出标准 `.zip`。
 
@@ -112,7 +113,7 @@ ibase-community/
 ├── .ai/                              # Ibase Spec v3.2 全部中立插件开发与运行期契约规范
 ├── .agents/skills/ibase-plugin-dev/  # AI 编码助手专用插件研发规范 Skill
 ├── .github/assets/                   # 深浅自适应 README 矢量 Banner
-├── packages/plugin-sdk/              # @ibase/plugin-sdk@3.2.3（CLI / runtime / swr / testing / schema / types / contracts）
+├── packages/plugin-sdk/              # @ibase/plugin-sdk@3.2.4（CLI / runtime / swr / testing / schema / types / contracts）
 ├── registry/
 │   └── community-index.json          # 社区业务插件 / Skill / MCP 发现索引
 ├── AGENTS.md                         # AI 与开发者统一入口

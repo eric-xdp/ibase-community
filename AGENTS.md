@@ -1,6 +1,6 @@
 # Ibase 开源插件生态开发入口
 
-开发或审查基于 **Ibase Spec v3.2**（配套 `@ibase/plugin-sdk@3.2.3`，向下兼容 Spec v2.2–v3.1）的业务插件前，请先阅读本仓库 `.ai/` 规范与内置开发 Skill：
+开发或审查基于 **Ibase Spec v3.2**（配套 `@ibase/plugin-sdk@3.2.4`，向下兼容 Spec v2.2–v3.1）的业务插件前，请先阅读本仓库 `.ai/` 规范与内置开发 Skill：
 
 - [规范总索引](.ai/README.md)
 - [业务套件开发规范](.ai/business-suite-development.md)

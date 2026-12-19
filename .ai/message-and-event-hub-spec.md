@@ -72,24 +72,31 @@ flowchart LR
 | `linkedEntity` | `{ kind: 'inbox' \| 'approval' \| 'question' \| 'rule' \| 'schedule_run', id: string }?` | 与工作台待办、审批/提问、规则或定时运行的双向状态关联键 |
 | `traceId` | `string?` | 串联 `ToolTraceStore` 与插件 JSONL 日志 |
 
-### 2.2 标准安全动作（`MessageSafeAction`）
+### 2.2 标准安全动作（`MessageSafeAction`，Spec v3.2.4 扩展）
 
-| `kind` | 语义 | 典型场景 |
-| --- | --- | --- |
-| `openPage` / `openDockTab` | 打开插件专页或宿主 Dock 页签 | 插件业务消息下钻 |
-| `openSession` | 打开指定 AI 会话文件 | 定时任务完成汇报一键查看完整对话 |
-| `openRuleRun` | 打开规则中心并定位到指定规则及 `runId` 执行历史抽屉 | 规则命中通知 / 连续失败排查 |
-| `openInboxItem` | 定位到工作台待办提案卡 | 需多选勾选执行的跨套件提案 |
-| `navigate` / `openDiagnostics` | 跳转到宿主指定视图/设置分类或运行诊断 | 强制更新引导、连接重登 |
-| **`askAi`**（新增一等动作） | 携带受限脱敏诊断载荷唤起全局唯一「AI 助手」（不自动在后台发请求，须用户点击触发） | **规则漂移/熔断一键让 AI 修复**、定时任务报错排查、插件异常分析 |
+| `kind` | 分类 | 语义 | 关键字段与典型场景 |
+| --- | --- | --- | --- |
+| `openPage` / `openDockTab` | 跳转类（插件可用） | 打开本插件专页或宿主 Dock 页签 | `target`: 本插件声明的 `pageId`；`params?`: `Record<string, string>`（业务详情下钻） |
+| `openHostView` | 跳转类（插件可用） | 跳转至受白名单保护的宿主视图 | `target`: `'tasks' \| 'settings' \| 'conversation'`；`params?`: `{ tab?, subView?, pluginId?, sopInstanceId?, ruleId? }`（与 `ui.openHostView` 共用同一白名单） |
+| **`askAi`** | 跳转类（插件可用） | 携带受限脱敏诊断载荷唤起全局唯一「AI 助手」（须用户点击触发，0 后台静默 Token） | `aiPayload`: `{ prompt, contextTitle?, contextBody? }`（异常排查、规则修复） |
+| **`invokeAction`**（Spec v3.2.4 新增） | 直接处理类（插件可用） | 在消息轻弹窗或消息中心内一键执行本插件已声明的 `service.actions[]` | `target`: 本插件已声明动作名；`actionPayload?`: `{ connectionId?, params? }`（≤ 8 KiB）；`autoResolve?`: 确认执行成功后自动将消息标为 `resolved` |
+| **`openConnectionLogin`**（Spec v3.2.4 新增） | 直接处理类（插件可用） | 一键打开本插件托管业务连接的登录恢复窗口 | `target?`: 可选 `connectionId`（省略时由宿主自动解析当前插件活跃或已过期连接） |
+| `openSession` | 宿主内部 | 打开指定 AI 会话文件 | 定时任务完成汇报一键查看完整对话 |
+| `openRuleRun` | 宿主内部 | 打开规则中心并定位到指定规则及 `runId` 执行历史抽屉 | 规则命中通知 / 连续失败排查 |
+| `openInboxItem` | 宿主内部 | 定位到工作台待办提案卡 | 需多选勾选执行的跨套件提案 |
+| `navigate` / `openDiagnostics` | 宿主内部 | 跳转到宿主指定视图/设置分类或运行诊断 | 强制更新引导、系统诊断 |
 
-> **安全边界**：业务插件发出的消息仅允许声明 `openPage`、`openDockTab` 及受字节上限（≤ 8 KiB）与凭据脱敏保护的 `askAi`；`openSession`、`openRuleRun`、`navigate`、`openDiagnostics` 仅由宿主内部签发。
+> **安全边界与强制可执行规范（Spec v3.2.4）**：
+> 1. **动作白名单与归属强绑定**：业务插件（无论服务端 `ctx.messages.publish` 还是页面侧 `window.ibasePlugin.messages.publish`）仅允许声明 `openPage`、`openDockTab`、`openHostView`、`askAi`、`invokeAction`、`openConnectionLogin`；`openSession`、`openRuleRun`、`navigate`、`openDiagnostics`、`openInboxItem` 仅由宿主内部签发。宿主始终以鉴权后的消息来源 `source.pluginId` 绑定目标插件，严格校验 `invokeAction.target` 为本插件已声明动作且 `connectionId` 归属本插件，彻底阻断跨插件伪造。
+> 2. **需用户处理的消息强制带可执行动作（硬约束）**：凡需要用户感知并处理的告警、待办或异常恢复消息，**必须**通过 `ctx.messages.publish` 或 `window.ibasePlugin.messages.publish` 发布为 `kind: 'actionable'`，并附带至少 **1 个**（最多 4 个）可执行的跳转或直接处理动作按钮（`actions[]` / `action`）；宿主运行期校验器与 `@ibase/plugin-sdk/testing` 均会硬拦截无动作的 `actionable` 消息。**禁止**仅发纯文本 `ui.notify` 或无动作 `notice` 代替待处理告警。
+> 3. **写风控护栏零绕过**：消息按钮触发的 `invokeAction` 统一经由宿主 `executeMessageAction` → `invokeAction(source: 'slot')` 执行，完整继承 `inputSchema` 前置校验、只读模式（`readonly`）硬阻断、企业分层信任（`trusted-risk-tiered` 下 `low`/`medium` 放行、`high` 强制弹窗确认）、`supportsDryRunPreview: true` 写前预演审批弹窗与普通模式写审批卡，**严禁绕过宿主确认护栏**。
+> 4. **按需自动消警（`autoResolve`）**：`invokeAction` 可选声明 `autoResolve: true`；仅当动作确认执行成功（未抛错且返回值非 `ok: false`）时，宿主自动将该消息标为 `resolved` 并同步回刷外部通道卡片；若执行失败、只读拦截或用户取消审批，消息保持 `pending` 以便重试或转跳页面处理。
 
 ### 2.3 四大消息源收口与状态双向联动
 
 1. **业务插件**：
    - `plugin.json` 可选声明 `contributes.messageTopics[]`（`id`、`title`、`description?`、`defaultLevel?`，单插件上限 32 项），用于人话分类与外接订阅；
-   - 保留 `ctx.notify(...)`（自动映射进 `MessageHub`），新增 `ctx.messages.publish(...)` 支持 `topic`、`bodyMarkdown`、`evidence`、`objectRefs` 与 `actions[]`。
+   - 保留 `ctx.notify(...)` / `window.ibasePlugin.ui.notify(...)`（仅用于短暂纯知会提示），结构化消息与待处理告警统一走 `ctx.messages.publish(...)`（服务端）或 `window.ibasePlugin.messages.publish(...)`（隔离插件 UI 页，IPC `ibase-plugin:messages:publish`），支持 `topic`、`kind: 'actionable'`、`bodyMarkdown`、`evidence` 与 `actions[]`（跳转 + 直接处理）。
 2. **后台定时任务（`ipc-scheduler.ts`）**：
    - `onTaskCompleted`：提取本次运行会话最后一条助手回复为 `summary` + `bodyMarkdown`，写入 `category: 'schedule'` 消息并附带 `openSession` 动作；
    - `onTaskFailed` / 启动恢复 `IBASE_SCHEDULE_INTERRUPTED`：写入 `level: 'error'` 消息并附带 `openSession` + `askAi` 排查按钮；

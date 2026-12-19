@@ -156,6 +156,8 @@ export interface IbasePluginServiceActionDeclaration {
   riskLevel?: 'low' | 'medium' | 'high';
   /** 可选（Spec v3.2.3+）：写动作主视图显式声明的人话摘要字段（最多 8 项，仅 sideEffect='write' 允许）。 */
   approvalFields?: PluginActionApprovalFieldDeclaration[];
+  /** 可选（Spec v3.2）：写动作是否支持宿主托管 Dry-Run 预演预览（触发审批弹窗前自动以 `{ ...params, dryRun: true }` 获取权威变更对比）。 */
+  supportsDryRunPreview?: boolean;
   /** 默认 'agent'；'ui-only' 仅允许插件界面内部调用，不向 Agent/远程通道/跨插件能力桥暴露。 */
   exposure?: 'agent' | 'ui-only';
   /** 可选模块/业务域分组（<=48 字符），用于通用 MCP 检索与上下文加权。 */
@@ -350,11 +352,33 @@ export interface PluginMessageTopicContribution {
   defaultLevel?: PluginNoticeLevel;
 }
 
+export type PluginDocAudience = 'user' | 'admin' | 'developer';
+
+export interface PluginDocContribution {
+  /** Stable document identifier unique within this plugin (^[a-z0-9][a-z0-9._-]{1,47}$). */
+  id: string;
+  /** Human-readable navigation title (1..64 chars). */
+  title: string;
+  /** Safe relative Markdown file path inside the plugin root (e.g. docs/guide.md, <= 256 KiB). */
+  path: string;
+  /** Optional concise summary shown in guide catalog cards (1..180 chars). */
+  summary?: string;
+  /** Optional group label inside this plugin's guide section (1..40 chars). */
+  group?: string;
+  /** Optional sort order (0..999, ascending). */
+  order?: number;
+  /** Target audience for filtering (default 'user'). */
+  audience?: PluginDocAudience;
+  /** Optional search keywords (up to 12 items, each 1..32 chars). */
+  keywords?: string[];
+}
+
 export interface PluginContributesDeclaration {
   modelProviders?: PluginModelProviderContribution[];
   mcpServers?: PluginMcpServerContribution[];
   messageChannels?: PluginMessageChannelContribution[];
   messageTopics?: PluginMessageTopicContribution[];
+  docs?: PluginDocContribution[];
 }
 
 export interface PluginAgentProfileDeclaration {
@@ -637,16 +661,21 @@ export type RulePresetMeta = RuleCenterPresetDecl;
 
 export type SopStatus = 'active' | 'draining' | 'paused' | 'archived';
 export type SopTaskRole = 'producer' | 'observer';
+export type SopPublishScope = 'PERSONAL' | 'DEPARTMENT' | 'TENANT';
+export type SopTargetMode = 'dynamic' | 'all' | 'explicit';
+export type SopSignalEventTargetMode = 'event_ref' | 'from_event' | 'any' | 'rule_targets';
 
 export interface SopProviderDeclaration {
   /** Declared read-only non-ui-only service action returning available SOP template summaries. */
   listAction: string;
   /** Declared read-only non-ui-only service action returning a full SopTemplateSpec by id/version. */
   getAction: string;
-  /** Optional declared non-ui-only service action publishing a sanitized SopTemplateSpec. */
+  /** Optional declared non-ui-only service action publishing a sanitized SopTemplateSpec (receives `{ template, scope? }`). */
   publishAction?: string;
   /** Optional declared read-only non-ui-only service action checking newer template versions. */
   checkUpdatesAction?: string;
+  /** Optional default publish scope pre-selected in the host publish dialog (defaults to 'DEPARTMENT'). */
+  defaultPublishScope?: SopPublishScope;
 }
 
 export interface SopTemplateTaskSpec {
@@ -707,6 +736,12 @@ export interface SopTemplateRuleSpec {
   isGuardrail?: boolean;
   exitSopOnSuccess?: boolean;
   schedule?: string;
+  /** Event target resolution mode when schedule starts with `signal:` (defaults to 'event_ref' when no static targets are bound). */
+  eventTargetMode?: SopSignalEventTargetMode;
+  /** Target discovery mode ('dynamic' | 'all' auto-scans active targets at runtime; 'explicit' uses bound targets). */
+  targetMode?: SopTargetMode;
+  /** Optional Spec v3 target scope declaration without concrete instance IDs. */
+  targetSpecV3?: Record<string, unknown>;
   conditionProgramV3?: RuleConditionProgramV3;
   actions: Array<Record<string, unknown>>;
   throttle?: HostRuleThrottle | Record<string, unknown>;
@@ -1217,7 +1252,13 @@ export interface PluginNotifyInput {
   action?: PluginNoticeAction;
 }
 
-export type PluginMessageActionKind = 'openPage' | 'openDockTab' | 'askAi';
+export type PluginMessageActionKind =
+  | 'openPage'
+  | 'openDockTab'
+  | 'openHostView'
+  | 'openConnectionLogin'
+  | 'invokeAction'
+  | 'askAi';
 
 export interface PluginMessageAskAiPayload {
   prompt: string;
@@ -1229,18 +1270,44 @@ export interface PluginMessageAskAiPayload {
   taskId?: string;
 }
 
+export interface PluginMessageInvokeActionPayload {
+  /** 可选目标业务连接 ID（必须归属当前插件自身）。 */
+  connectionId?: string;
+  /** 传给本插件已声明 service action 的结构化入参（宿主在执行前按 inputSchema 校验，序列化后 ≤ 8 KiB）。 */
+  params?: Record<string, unknown>;
+}
+
 export interface PluginMessagePublishAction {
   id?: string;
   label: string;
   kind: PluginMessageActionKind;
+  /**
+   * 动作目标：
+   * - `openPage` / `openDockTab`：本插件声明的 `pageId`（必填）；
+   * - `openHostView`：宿主白名单视图 `'tasks' | 'settings' | 'conversation'`（必填）；
+   * - `invokeAction`：本插件在 `service.actions[]` 中声明的动作名（必填）；
+   * - `openConnectionLogin`：可选业务连接 ID（省略时由宿主自动解析当前插件活跃/已过期连接）；
+   * - `askAi`：不使用 `target`，请使用 `aiPayload`。
+   */
   target?: string;
+  /** 跳转类动作的字符串参数（`openPage` / `openDockTab` / `openHostView`）。 */
   params?: Record<string, string>;
+  /** `kind === 'askAi'` 时的 AI 诊断上下文载荷。 */
   aiPayload?: PluginMessageAskAiPayload;
+  /** `kind === 'invokeAction'` 时的结构化调用载荷（`connectionId` + `params`）。 */
+  actionPayload?: PluginMessageInvokeActionPayload;
+  /** 可选（Spec v3.2.4+）：仅对 `invokeAction` 生效；确认执行成功后自动将本条待处理消息标为已处理（`resolved`）。 */
+  autoResolve?: boolean;
   primary?: boolean;
 }
 
 export interface PluginMessagePublishInput {
   topic?: string;
+  /**
+   * 消息形态：
+   * - `'notice'`（默认）：纯知会型消息；
+   * - `'actionable'`：待用户处理/异常恢复/待办告警消息；**必须附带至少 1 个可执行动作（`action` 或 `actions[]`，最多 4 个）**。
+   */
   kind?: 'notice' | 'actionable';
   level?: PluginNoticeLevel;
   title: string;
@@ -1254,9 +1321,16 @@ export interface PluginMessagePublishInput {
   actions?: PluginMessagePublishAction[];
 }
 
+export interface PluginMessagePublishResult {
+  accepted: boolean;
+  id?: string;
+  reason?: 'rate_limited' | string;
+  deduped?: boolean;
+}
+
 export interface PluginMessagesApi {
-  /** 向客户端统一消息中心（MessageHub）发布结构化业务消息。 */
-  publish(input: PluginMessagePublishInput): Promise<{ id: string; deduped?: boolean }>;
+  /** 向客户端统一消息中心（MessageHub）发布结构化业务消息（同时支持服务端 `ctx.messages.publish` 与插件 UI `window.ibasePlugin.messages.publish`）。 */
+  publish(input: PluginMessagePublishInput): Promise<PluginMessagePublishResult>;
 }
 
 export type PluginConfirmTone = 'default' | 'danger';
@@ -1364,6 +1438,8 @@ export interface IbasePluginBridge {
   ui: {
     openPage(pageId: string, params?: Record<string, string>): Promise<boolean>;
     openDockTab(pageId: string, params?: Record<string, string>): Promise<boolean>;
+    /** Navigate to a whitelisted host shell view (e.g. tasks / settings / conversation) with optional plugin filter & focus target. */
+    openHostView?(view: PluginHostViewId, options?: PluginOpenHostViewOptions): Promise<boolean>;
     closePanel(): Promise<boolean>;
     setActionBar(payload: PluginActionBarPayload | null): Promise<boolean>;
     invalidateWidgets(widgetIds?: string[]): Promise<boolean>;
@@ -1376,6 +1452,22 @@ export interface IbasePluginBridge {
     patch(patch: Record<string, unknown>): Promise<Record<string, unknown>>;
     onChanged(listener: (state: Record<string, unknown>) => void): () => void;
   };
+}
+
+export type PluginHostViewId = 'tasks' | 'settings' | 'conversation';
+export type PluginHostViewTasksTab = 'sops' | 'rules' | 'schedules' | 'audit' | 'runs';
+
+export interface PluginOpenHostViewOptions {
+  /** Target sub-tab inside the host `tasks` view. */
+  tab?: PluginHostViewTasksTab;
+  /** Optional whitelisted sub-view (e.g. settings category or tasks sub-view). */
+  subView?: string;
+  /** Optional plugin ID to pre-filter host lists (defaults to the calling plugin's ID in `tasks` view). */
+  pluginId?: string;
+  /** Optional SOP instance ID to focus/highlight in the host automation panel. */
+  sopInstanceId?: string;
+  /** Optional rule ID to focus/highlight in the host automation panel. */
+  ruleId?: string;
 }
 
 export interface PluginConnectionFetchInput {
@@ -1649,9 +1741,66 @@ export interface PluginAiCompleteData {
   };
 }
 
+export type PluginAiImageQuality = 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'standard' | 'hd';
+export type PluginAiImageOutputFormat = 'png' | 'jpeg' | 'webp';
+export type PluginAiImageBackground = 'auto' | 'transparent' | 'opaque';
+export type PluginAiImageInputFidelity = 'low' | 'high';
+
+export interface PluginAiGenerateImageInput {
+  prompt: string;
+  provider?: string;
+  modelId?: string;
+  size?: string;
+  n?: number;
+  quality?: PluginAiImageQuality;
+  outputFormat?: PluginAiImageOutputFormat;
+  background?: PluginAiImageBackground;
+  purpose?: string;
+  timeoutMs?: number;
+}
+
+export interface PluginAiEditImageInput {
+  prompt: string;
+  images: PluginAiImageInput[];
+  mask?: PluginAiImageInput;
+  provider?: string;
+  modelId?: string;
+  size?: string;
+  n?: number;
+  quality?: PluginAiImageQuality;
+  outputFormat?: PluginAiImageOutputFormat;
+  background?: PluginAiImageBackground;
+  inputFidelity?: PluginAiImageInputFidelity;
+  purpose?: string;
+  timeoutMs?: number;
+}
+
+export interface PluginAiImageOutputItem {
+  dataUrl?: string;
+  url?: string;
+  mimeType: string;
+  revisedPrompt?: string;
+}
+
+export interface PluginAiImageData {
+  images: PluginAiImageOutputItem[];
+  model: string;
+  provider?: string;
+  durationMs: number;
+  usage?: {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+  };
+}
+
 export interface PluginAiApi {
   /** 宿主轻量直调 AI 原语（无会话、无工具循环、支持 JSON Schema 校验输出）。 */
   complete(input: PluginAiCompleteInput): Promise<PluginControlResult<PluginAiCompleteData>>;
+  /** 宿主受控图片生成协议（OpenAI Images API `/images/generations`，凭据不出主进程）。 */
+  generateImage?(input: PluginAiGenerateImageInput): Promise<PluginControlResult<PluginAiImageData>>;
+  /** 宿主受控图片编辑协议（OpenAI Images API `/images/edits` multipart，支持参考图与蒙版，凭据不出主进程）。 */
+  editImage?(input: PluginAiEditImageInput): Promise<PluginControlResult<PluginAiImageData>>;
 }
 
 export interface PluginServiceLogger {
@@ -1871,6 +2020,10 @@ export interface BusinessApprovalDisplayField {
 }
 
 export interface BusinessApprovalDiff {
+  /** 可选：清晰业务主标题（存在时写操作确认弹窗主标题优先展示，替代通用技术动作名）。 */
+  title?: string;
+  /** 可选：清晰业务摘要标题（未提供 title 时写操作确认弹窗主标题优先展示）。 */
+  summary?: string;
   riskLevel?: 'low' | 'medium' | 'high';
   impactCount?: number;
   targetSummary?: string;

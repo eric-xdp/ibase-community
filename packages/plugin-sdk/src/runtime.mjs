@@ -52,6 +52,16 @@ export const RULE_FACT_STATUS = Object.freeze({
 export const RULE_FACT_STATUSES = Object.freeze(Object.values(RULE_FACT_STATUS));
 const RULE_FACT_STATUS_SET = new Set(RULE_FACT_STATUSES);
 
+/** Allowed action kinds for plugin-published MessageHub messages (Spec v3.2.4+). */
+export const PLUGIN_MESSAGE_ACTION_KINDS = Object.freeze([
+  'openPage',
+  'openDockTab',
+  'openHostView',
+  'openConnectionLogin',
+  'invokeAction',
+  'askAi',
+]);
+
 /** Industry-neutral cross-plugin semantic link keys for Rule Center Spec v3 slot matching. */
 export const STANDARD_RULE_LINK_KEYS = Object.freeze([
   'sku_code',

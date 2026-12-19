@@ -46,6 +46,9 @@ const MAX_MODEL_PROVIDERS = 8;
 const MAX_MCP_SERVERS = 8;
 const MAX_MESSAGE_CHANNELS = 4;
 const MAX_MESSAGE_TOPICS = 32;
+const MAX_PLUGIN_DOCS = 24;
+const MAX_PLUGIN_DOC_BYTES = 256 * 1024;
+const MAX_PLUGIN_DOC_KEYWORDS = 12;
 const MAX_RULE_CENTER_EVENTS = 32;
 const MAX_RULE_CENTER_EVENT_FIELDS = 24;
 const MAX_MCP_ARGS = 32;
@@ -73,9 +76,12 @@ const ALLOWED_META_KEYS = new Set([
   'compatibility', 'capabilities', 'changelog',
   'ui', 'service', 'connectors', 'storage', 'automation', 'contributes', 'agents',
 ]);
-const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders', 'mcpServers', 'messageChannels', 'messageTopics']);
+const ALLOWED_CONTRIBUTES_KEYS = new Set(['modelProviders', 'mcpServers', 'messageChannels', 'messageTopics', 'docs']);
 const ALLOWED_MESSAGE_CHANNEL_KEYS = new Set(['id', 'name', 'description', 'listEndpointsAction', 'deliverAction', 'updateDeliveryAction']);
 const ALLOWED_MESSAGE_TOPIC_KEYS = new Set(['id', 'title', 'description', 'defaultLevel']);
+const ALLOWED_PLUGIN_DOC_KEYS = new Set(['id', 'title', 'path', 'summary', 'group', 'order', 'audience', 'keywords']);
+const VALID_DOC_AUDIENCES = new Set(['user', 'admin', 'developer']);
+const PLUGIN_DOC_ID_RE = /^[a-z0-9][a-z0-9._-]{1,47}$/;
 const VALID_NOTICE_LEVELS = new Set(['info', 'success', 'warning', 'error']);
 const ALLOWED_AUTOMATION_KEYS = new Set(['signals', 'capabilities', 'monitors', 'templates', 'ruleCenter']);
 const RULE_CENTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
@@ -1306,6 +1312,9 @@ function validateAndCollect(pluginDir) {
           }
         }
       }
+      if (act.supportsDryRunPreview !== undefined && typeof act.supportsDryRunPreview !== 'boolean') {
+        fail(`Invalid supportsDryRunPreview on ${act.name} (expected boolean)`);
+      }
       if (act.exposure !== undefined && !VALID_EXPOSURES.has(act.exposure)) fail(`Invalid exposure on ${act.name}`);
       if (act.domain !== undefined) {
         if (typeof act.domain !== 'string' || !act.domain.trim() || act.domain.trim().length > MAX_DOMAIN_LEN || CTRL_OR_BIDI_RE.test(act.domain)) {
@@ -1785,6 +1794,66 @@ function validateAndCollect(pluginDir) {
         }
         if (topic.defaultLevel !== undefined && !VALID_NOTICE_LEVELS.has(topic.defaultLevel)) {
           fail(`Invalid messageTopic defaultLevel on ${topic.id}: ${topic.defaultLevel}`);
+        }
+      }
+    }
+    if (meta.contributes.docs !== undefined) {
+      const docs = meta.contributes.docs;
+      if (!Array.isArray(docs) || docs.length > MAX_PLUGIN_DOCS) {
+        fail(`Invalid contributes.docs (must be array with at most ${MAX_PLUGIN_DOCS} items)`);
+      }
+      const seenDocIds = new Set();
+      for (let i = 0; i < docs.length; i += 1) {
+        const doc = docs[i];
+        if (!isPlainObject(doc)) fail(`Invalid contributes.docs[${i}] entry`);
+        for (const key of Object.keys(doc)) {
+          if (!ALLOWED_PLUGIN_DOC_KEYS.has(key)) fail(`Invalid contributes.docs[${i}] field: ${key}`);
+        }
+        if (typeof doc.id !== 'string' || !PLUGIN_DOC_ID_RE.test(doc.id)) {
+          fail(`Invalid contributes.docs[${i}].id: ${doc?.id}`);
+        }
+        if (seenDocIds.has(doc.id)) fail(`Duplicate contributes.docs id: ${doc.id}`);
+        seenDocIds.add(doc.id);
+        if (typeof doc.title !== 'string' || !doc.title.trim() || doc.title.trim().length > 64 || CTRL_OR_BIDI_RE.test(doc.title)) {
+          fail(`Invalid contributes.docs[${i}].title on ${doc.id}`);
+        }
+        if (typeof doc.path !== 'string' || !isSafeRelativePluginPath(doc.path) || !doc.path.toLowerCase().endsWith('.md') || doc.path.length > 180) {
+          fail(`Invalid contributes.docs[${i}].path on ${doc.id}: ${doc?.path}`);
+        }
+        const docEntry = files.get(doc.path);
+        if (!docEntry) {
+          fail(`Missing contributes.docs[${i}].path on ${doc.id}: ${doc.path}`);
+        }
+        if (docEntry.size > MAX_PLUGIN_DOC_BYTES) {
+          fail(`contributes.docs[${i}].path exceeds 256 KiB limit (${docEntry.size} bytes): ${doc.path}`);
+        }
+        if (doc.summary !== undefined) {
+          if (typeof doc.summary !== 'string' || !doc.summary.trim() || doc.summary.trim().length > 180 || CTRL_OR_BIDI_RE.test(doc.summary)) {
+            fail(`Invalid contributes.docs[${i}].summary on ${doc.id}`);
+          }
+        }
+        if (doc.group !== undefined) {
+          if (typeof doc.group !== 'string' || !doc.group.trim() || doc.group.trim().length > 40 || CTRL_OR_BIDI_RE.test(doc.group)) {
+            fail(`Invalid contributes.docs[${i}].group on ${doc.id}`);
+          }
+        }
+        if (doc.order !== undefined) {
+          if (typeof doc.order !== 'number' || !Number.isInteger(doc.order) || doc.order < 0 || doc.order > 999) {
+            fail(`Invalid contributes.docs[${i}].order on ${doc.id}`);
+          }
+        }
+        if (doc.audience !== undefined && !VALID_DOC_AUDIENCES.has(doc.audience)) {
+          fail(`Invalid contributes.docs[${i}].audience on ${doc.id}: ${doc.audience}`);
+        }
+        if (doc.keywords !== undefined) {
+          if (!Array.isArray(doc.keywords) || doc.keywords.length > MAX_PLUGIN_DOC_KEYWORDS) {
+            fail(`Invalid contributes.docs[${i}].keywords on ${doc.id}`);
+          }
+          for (const kw of doc.keywords) {
+            if (typeof kw !== 'string' || !kw.trim() || kw.trim().length > 32 || CTRL_OR_BIDI_RE.test(kw)) {
+              fail(`Invalid contributes.docs[${i}].keywords entry on ${doc.id}`);
+            }
+          }
         }
       }
     }

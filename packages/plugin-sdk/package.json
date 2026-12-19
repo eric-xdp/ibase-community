@@ -1,6 +1,6 @@
 {
   "name": "@ibase/plugin-sdk",
-  "version": "3.2.3",
+  "version": "3.2.4",
   "description": "Zero-dependency official contract SDK, JSON Schema, offline Node 24 test harness, and CLI for Ibase Spec v3.2 (compatible with v2.2–v3.1) business plugins.",
   "license": "MIT",
   "type": "module",

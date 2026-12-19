@@ -5,6 +5,7 @@ import type {
   PluginControlErrorCode,
   PluginControlMeta,
   PluginControlResult,
+  PluginMessageActionKind,
   PluginServiceContext,
   PluginServiceLogger,
   PluginWriteLedgerStatus,
@@ -35,6 +36,7 @@ export declare const RULE_FACT_STATUS: Readonly<{
   WRITE_CONFLICT: 'WRITE_CONFLICT';
 }>;
 export declare const RULE_FACT_STATUSES: readonly RuleFactStatus[];
+export declare const PLUGIN_MESSAGE_ACTION_KINDS: readonly PluginMessageActionKind[];
 export declare const STANDARD_RULE_LINK_KEYS: readonly StandardRuleLinkKey[];
 
 export declare function sanitizeControlText(value: unknown, maxLen?: number): string;

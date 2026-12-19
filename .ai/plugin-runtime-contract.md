@@ -135,6 +135,51 @@ export interface PluginControlResult<T = unknown> {
 4. **业务套件跨 Harness 内置角色声明（`plugin.json` `agents[]`）**：
    - 业务套件可在 `plugin.json` 中通过可选字段 `agents[]`（单插件上限 8 个）声明纯配置化专家角色：`id`、`name`（≤ 48 字符）、`description`（≤ 180 字符）、`promptFile`（插件目录内相对 `.md` 文件，≤ 32 KiB，防路径穿越），以及可选 `icon`、`recommendedSkills[]`、`preferredHarnessId`、`preferredModelId`。
    - 宿主将其注册为 `plugin:<pluginId>:<agentId>`，支持通过通用 MCP 工具 `ibase_agent_list` / `ibase_agent_describe` 发现，并在内置引擎及全部外部 Harness 中通用复用；插件禁用或卸载时自动清理。
+5. **统一消息中心可执行动作强契约（`ctx.messages.publish` / `window.ibasePlugin.messages.publish`，Spec v3.2.4）**：
+   - **硬性规定**：所有走统一消息中心发布需要用户感知并处理的告警、待办、审批提醒或异常恢复消息的插件，**必须**使用 `kind: 'actionable'` 并附带至少 **1 个**（最多 4 个）可执行动作按钮（`actions[]` 或 `action`）；**严禁**只发纯文本 `ui.notify` / `ctx.notify` 或无动作 `kind: 'notice'` 让用户无处落脚。
+   - **6 类合法动作原语**：
+     - 跳转类：`openPage`（本插件页）、`openDockTab`（本插件 Dock 页）、`openHostView`（宿主白名单视图 `tasks`/`settings`/`conversation`）、`askAi`（带受限脱敏 `aiPayload` 唤起全局唯一 AI 助手）；
+     - 直接处理类：`invokeAction`（触发本插件已声明 `service.actions[]`，支持 `actionPayload: { connectionId?, params? }` 与 `autoResolve?: true`）、`openConnectionLogin`（一键拉起本插件托管业务连接登录恢复页，可选 `target: connectionId`）。
+   - **权限与写风控红线**：
+     - 宿主仅依据鉴权来源 `source.pluginId` 执行直接处理动作，校验动作声明与 `connectionId` 归属，杜绝跨插件越权；
+     - `invokeAction` 指向 `sideEffect: 'write'` 动作时，完整服从 `readonly` 只读拦截、`trusted-risk-tiered` 分层策略（`high` 强制弹窗确认）、`supportsDryRunPreview` 预演审批与 `inputSchema` 校验，**绝不绕过宿主确认护栏**；
+     - 仅当 `invokeAction` 确认执行成功（未抛错且返回值非 `ok: false`）且声明 `autoResolve: true` 时自动将消息置为 `resolved`。
+   - **正反例速查**：
+     - ✅ **正例（异常恢复 + 直接重试 + 下钻页面）**：
+       ```ts
+       await ctx.messages.publish({
+         topic: 'records.sync_failed',
+         kind: 'actionable',
+         level: 'warning',
+         title: '数据同步中断',
+         description: '最近一次增量同步超时，可直接重试或打开同步记录页查看详情。',
+         dedupeKey: 'sync-failed:conn-main',
+         actions: [
+           {
+             id: 'retry-sync',
+             label: '立即重试同步',
+             kind: 'invokeAction',
+             target: 'records.retrySync',
+             actionPayload: { connectionId: 'conn-main', params: { batchId: 'b-1024' } },
+             autoResolve: true,
+             primary: true,
+           },
+           {
+             id: 'open-logs',
+             label: '查看同步记录',
+             kind: 'openPage',
+             target: 'sync-history',
+             params: { status: 'failed' },
+           },
+         ],
+       });
+       ```
+     - ✅ **正例（连接过期恢复）**：`kind: 'actionable'` + `actions: [{ label: '重新登录连接', kind: 'openConnectionLogin', target: connectionId, primary: true }]`。
+     - ❌ **反例（禁止）**：遇到同步失败、连接失效或待确认事项时调用 `window.ibasePlugin.ui.notify({ level: 'error', title: '同步失败' })` 或 `ctx.messages.publish({ kind: 'notice', level: 'warning', title: '有 3 条异常待处理' })` 而不附带任何跳转或直接处理按钮；或传入 `kind: 'actionable'` 但 `actions` 为空（将被宿主与 SDK 单测直接拒绝）。
+   - **上线前自检清单**：
+     1. 每一条需要用户介入的消息均设置了 `kind: 'actionable'` 且包含 1–4 个动词清晰的业务人话按钮（≤ 24 字，无技术黑话）；
+     2. 涉及 `invokeAction` 的目标动作名已在 `plugin.json` `service.actions[]` 声明且入参符合 `inputSchema`，写动作已正确声明 `sideEffect: 'write'`、`riskLevel` 及按需 `supportsDryRunPreview: true`；
+     3. 已使用 `@ibase/plugin-sdk/testing` 断言 `ctx.messages.publish` 参数与动作载荷通过契约校验。
 
 ---
 

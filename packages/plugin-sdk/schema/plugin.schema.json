@@ -253,6 +253,10 @@
                   "$ref": "#/$defs/actionApprovalField"
                 }
               },
+              "supportsDryRunPreview": {
+                "type": "boolean",
+                "description": "Optional (Spec v3.2): declares that this write action supports host-managed dry-run preflight preview ({ ...params, dryRun: true }) before prompting the user for approval."
+              },
               "exposure": {
                 "type": "string",
                 "enum": ["agent", "ui-only"],
@@ -1029,7 +1033,7 @@
         "messageTopics": {
           "type": "array",
           "maxItems": 32,
-          "description": "Optional message topics published by this plugin for MessageHub classification and routing (up to 32 items).",
+          "description": "Optional message topics published by this plugin for MessageHub classification and routing (up to 32 items). Actionable alerts/todos published under these topics MUST set kind='actionable' with at least 1 safe navigation or direct-handling action.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -1056,6 +1060,69 @@
                 "type": "string",
                 "enum": ["info", "success", "warning", "error"],
                 "description": "Optional default severity level for messages published under this topic."
+              }
+            }
+          }
+        },
+        "docs": {
+          "type": "array",
+          "maxItems": 24,
+          "description": "Optional Markdown user/admin/developer guide documents rendered automatically by the Ibase Guide Hub (up to 24 items, each <= 256 KiB).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "path"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{1,47}$",
+                "description": "Stable document identifier unique within this plugin."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Human-readable navigation title."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 180,
+                "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.md$",
+                "description": "Relative Markdown file path inside plugin root (e.g. docs/guide.md)."
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180,
+                "description": "Optional concise summary shown in the guide catalog."
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Optional sub-group name inside this plugin's guide section."
+              },
+              "order": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999,
+                "description": "Optional sort order (ascending)."
+              },
+              "audience": {
+                "type": "string",
+                "enum": ["user", "admin", "developer"],
+                "description": "Optional audience filter tag (default user)."
+              },
+              "keywords": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "description": "Optional search keywords for full-text guide discovery."
               }
             }
           }
@@ -1306,6 +1373,11 @@
         "checkUpdatesAction": {
           "$ref": "#/$defs/ruleCenterActionName",
           "description": "Optional declared read-only non-ui-only service action checking newer template versions."
+        },
+        "defaultPublishScope": {
+          "type": "string",
+          "enum": ["PERSONAL", "DEPARTMENT", "TENANT"],
+          "description": "Optional default publish scope pre-selected in the host publish dialog."
         }
       }
     },
@@ -1334,6 +1406,15 @@
         "isGuardrail": { "type": "boolean" },
         "exitSopOnSuccess": { "type": "boolean" },
         "schedule": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "eventTargetMode": {
+          "type": "string",
+          "enum": ["event_ref", "from_event", "any", "rule_targets"]
+        },
+        "targetMode": {
+          "type": "string",
+          "enum": ["dynamic", "all", "explicit"]
+        },
+        "targetSpecV3": { "type": "object" },
         "conditionProgramV3": { "$ref": "#/$defs/ruleConditionProgramV3" },
         "actions": {
           "type": "array",
@@ -1790,6 +1871,100 @@
           "maxItems": 8,
           "items": { "$ref": "#/$defs/businessApprovalDisplayField" }
         }
+      }
+    },
+    "pluginMessageActionKind": {
+      "type": "string",
+      "enum": ["openPage", "openDockTab", "openHostView", "openConnectionLogin", "invokeAction", "askAi"],
+      "description": "Allowed MessageHub action kinds for plugin-published messages (Spec v3.2.4+): navigation (openPage/openDockTab/openHostView/askAi) and safe direct handling (invokeAction/openConnectionLogin)."
+    },
+    "pluginMessageAskAiPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "contextTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contextBody": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "ruleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pluginId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "runId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "pluginMessageInvokeActionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectionId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+        "params": {
+          "type": "object",
+          "maxProperties": 32,
+          "description": "Structured JSON parameters passed to the plugin's own declared service action (validated against inputSchema and write risk guardrails by the host)."
+        }
+      }
+    },
+    "pluginMessageAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "kind"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,64}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "kind": { "$ref": "#/$defs/pluginMessageActionKind" },
+        "target": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,64}$" },
+        "params": {
+          "type": "object",
+          "maxProperties": 8,
+          "additionalProperties": { "type": "string", "maxLength": 120 }
+        },
+        "aiPayload": { "$ref": "#/$defs/pluginMessageAskAiPayload" },
+        "actionPayload": { "$ref": "#/$defs/pluginMessageInvokeActionPayload" },
+        "autoResolve": {
+          "type": "boolean",
+          "description": "For invokeAction only: automatically mark the message as resolved after the direct action succeeds cleanly."
+        },
+        "primary": { "type": "boolean" }
+      }
+    },
+    "pluginMessagePublishInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "topic": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,96}$" },
+        "kind": { "type": "string", "enum": ["notice", "actionable"] },
+        "level": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "bodyMarkdown": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "evidence": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+        },
+        "dedupeKey": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,120}$" },
+        "durationMs": { "type": "number", "minimum": 2000, "maximum": 8000 },
+        "persist": { "type": "boolean" },
+        "action": { "$ref": "#/$defs/pluginMessageAction" },
+        "actions": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/pluginMessageAction" }
+        }
+      },
+      "if": {
+        "required": ["kind"],
+        "properties": { "kind": { "const": "actionable" } }
+      },
+      "then": {
+        "anyOf": [
+          { "required": ["action"] },
+          {
+            "required": ["actions"],
+            "properties": { "actions": { "minItems": 1 } }
+          }
+        ]
       }
     }
   }

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" fill="none" role="img" aria-label="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.3 · 权威规范 · 社区发现索引">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" fill="none" role="img" aria-label="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.4 · 权威规范 · 社区发现索引">
   <defs>
     <clipPath id="comm-clip-d">
       <rect x="0" y="0" width="1280" height="360" rx="20" />
@@ -154,7 +154,7 @@
 
     <!-- Subtitle -->
     <text x="640" y="224" text-anchor="middle" fill="#cbd1f2" fill-opacity="0.9" font-family="Microsoft YaHei UI, PingFang SC, Noto Sans SC, Segoe UI, sans-serif" font-size="20" font-weight="500" letter-spacing="0.6">
-      官方插件契约 SDK v3.2.3 · 权威规范 · 社区发现索引
+      官方插件契约 SDK v3.2.4 · 权威规范 · 社区发现索引
     </text>
 
     <!-- Bottom Sculpted Glass Pill -->
@@ -162,7 +162,7 @@
       <rect x="0" y="0" width="516" height="40" rx="20" fill="#0d1026" fill-opacity="0.82" stroke="url(#comm-pill-border)" stroke-width="1" />
       <circle cx="24" cy="20" r="4" fill="#6e6bff" />
       <circle cx="24" cy="20" r="8" fill="#6e6bff" fill-opacity="0.26" />
-      <text x="268" y="25" text-anchor="middle" fill="#dde1ff" font-family="Cascadia Code, JetBrains Mono, Segoe UI, Consolas, monospace" font-size="13.5" font-weight="500" letter-spacing="0.4">Spec v3.2 · @ibase/plugin-sdk@3.2.3 · Node &gt;= 24 · MIT</text>
+      <text x="268" y="25" text-anchor="middle" fill="#dde1ff" font-family="Cascadia Code, JetBrains Mono, Segoe UI, Consolas, monospace" font-size="13.5" font-weight="500" letter-spacing="0.4">Spec v3.2 · @ibase/plugin-sdk@3.2.4 · Node &gt;= 24 · MIT</text>
     </g>
   </g>
 

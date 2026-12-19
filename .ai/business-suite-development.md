@@ -244,9 +244,14 @@ ibase-plugin create --template <template> [--with-rule-center] --id <plugin-id> 
   - **废弃说明**：Spec v2.5 过渡字段 `automation.monitors[]` 与 `automation.templates[]` 已标记为 **`@deprecated`**（宿主运行期保持向下兼容，**新插件一律改用 `automation.ruleCenter`**）。
 - **通用数据集缓存与 3 字段策略（Spec v3.1，详见 [dataset-cache-and-aggregation-spec.md](dataset-cache-and-aggregation-spec.md)）**：
   - 读动作与 `factSources[]` 可按需声明 `cacheTtlMs`、`cacheScope`（`'session' | 'connection'`）、`cacheTags[]`，写动作声明 `invalidatesTags[]` 实现连接级精准 Tag-Epoch 写失效；大结果走 `ctx.dataset.save(...)` 返回轻量 `dataRef`，供本地 0 Token `groupBy` + `ratio` 二次聚合复用。
-- **统一消息发布（Spec v3.1，详见 [message-and-event-hub-spec.md](message-and-event-hub-spec.md)）**：
-  - 结构化消息、带证据/对象引用或需按 `topic` 外接路由的通知统一使用 `ctx.messages.publish(...)`（并在 `contributes.messageTopics[]` 声明主题）；`ctx.notify(...)` 仅作轻量单行提示兼容别名。
+- **统一消息发布（Spec v3.1 / v3.2.4，详见 [message-and-event-hub-spec.md](message-and-event-hub-spec.md)）**：
+  - 服务端通过 `ctx.messages.publish(...)`、隔离插件 UI 通过 `window.ibasePlugin.messages.publish(...)` 向宿主统一消息中心发布消息，并在 `contributes.messageTopics[]` 声明业务主题；`ctx.notify(...)` / `window.ibasePlugin.ui.notify(...)` 仅用于短暂纯知会提示。
+  - **强制可执行闭环红线**：凡需要用户感知并处理的告警、待办或异常恢复消息，**必须**声明 `kind: 'actionable'` 并附带至少 1 个（最多 4 个）可执行动作按钮——支持跳转类（`openPage`、`openDockTab`、`openHostView`、`askAi`）与直接处理类（`invokeAction` + 可选 `actionPayload`/`autoResolve: true`、`openConnectionLogin`），**严禁**只发纯文本 `ui.notify` 或无动作 `notice`。直接处理写动作完整受宿主写风控分层（`trusted-risk-tiered`）、`supportsDryRunPreview` 预演确认与只读模式保护，绝不绕过宿主确认护栏。
 - **外部原生 MCP、模型供应商与跨引擎角色**：`contributes.mcpServers[]`（上限 8，默认 `federated`）、`contributes.modelProviders[]`（上限 8，内存短期凭据）与 `agents[]`（上限 8，`promptFile` ≤ 32 KiB）详细约束见 [plugin-runtime-contract.md](plugin-runtime-contract.md)。
+- **操作指南文档基座契约（`contributes.docs[]`）**：
+  - 插件可在 `plugin.json` 中通过 `contributes.docs[]` 声明最多 **24** 篇 Markdown 使用指南，每篇字段：`id`（`^[a-z0-9][a-z0-9._-]{1,47}$`，插件内唯一）、`title`（1..64 字符）、`path`（插件根目录内合法相对 `.md` 路径，禁止 `..` 越界，单文件 ≤ 256 KiB），可选 `summary`（≤ 180）、`group`（≤ 40）、`order`（0..999）、`audience`（`'user' | 'admin' | 'developer'`，默认 `'user'`）、`keywords`（最多 12 项，每项 ≤ 32）。
+  - 文档内支持标准 GFM Markdown 与相对路径静态配图（`.png`/`.jpg`/`.jpeg`/`.webp`/`.gif`/`.svg`，须位于插件根目录内），宿主操作指南基座自动渲染并支持侧边栏浏览器与系统浏览器打开；未显式声明 `docs[]` 的插件由宿主自动按清单合成「功能概览」并探测 `docs/guide.md` / `README.md` 兜底。
+  - `ibase-plugin validate` 会强校验 `contributes.docs[]` 路径合法性、文件存在性与 256 KiB 体积上限。
 
 ### 4.2 插件 UI 技术栈分层、视觉与安全红线（严格 CSP + 宿主主题一致）
 
