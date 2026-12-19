@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/banner-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="./.github/assets/banner-light.svg" />
-      <img alt="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.5 · 权威规范 · 社区发现索引" src="./.github/assets/banner-dark.svg" width="100%" />
+      <img alt="Ibase Community Ecosystem · 官方插件契约 SDK v3.2.6 · 权威规范 · 社区发现索引" src="./.github/assets/banner-dark.svg" width="100%" />
     </picture>
   </a>
 
@@ -11,7 +11,7 @@
 
   <p>
     <a href="./packages/plugin-sdk">
-      <img alt="@ibase/plugin-sdk 3.2.5" src="https://img.shields.io/badge/%40ibase%2Fplugin--sdk-3.2.5-5250ff?style=for-the-badge&labelColor=0d1024" />
+      <img alt="@ibase/plugin-sdk 3.2.6" src="https://img.shields.io/badge/%40ibase%2Fplugin--sdk-3.2.6-5250ff?style=for-the-badge&labelColor=0d1024" />
     </a>
     <a href="./.ai/README.md">
       <img alt="Spec v3.2" src="https://img.shields.io/badge/Spec-v3.2-6e6bff?style=for-the-badge&labelColor=0d1024" />
@@ -76,7 +76,13 @@ node packages/plugin-sdk/bin/ibase-plugin.mjs build-feed \
 # 隔离用户数据目录启动发行版客户端并原地挂载本地插件
 $env:IBASE_USER_DATA = ".\.dev-data"
 Ibase.exe --dev-plugin "C:\path\to\plugins\my-suite"
+
+# 或使用 SDK CLI：源码仓中默认拉起当前源码客户端；
+# 仅安装客户端时显式传入 --client（或设置 IBASE_CLIENT_BIN）
+node packages/plugin-sdk/bin/ibase-plugin.mjs dev plugins/my-suite --client "C:\path\to\Ibase.exe"
 ```
+
+> SDK 3.2.6 起，`ibase-plugin dev` 不再静默探测已安装客户端：在 `ibase-client` 源码仓中默认使用当前源码客户端，独立插件工作区请显式指定 `--client` / `IBASE_CLIENT_BIN`。
 
 ---
 
@@ -113,7 +119,7 @@ ibase-community/
 ├── .ai/                              # Ibase Spec v3.2 全部中立插件开发与运行期契约规范
 ├── .agents/skills/ibase-plugin-dev/  # AI 编码助手专用插件研发规范 Skill
 ├── .github/assets/                   # 深浅自适应 README 矢量 Banner
-├── packages/plugin-sdk/              # @ibase/plugin-sdk@3.2.5（CLI / runtime / swr / testing / schema / types / contracts）
+├── packages/plugin-sdk/              # @ibase/plugin-sdk@3.2.6（CLI / runtime / swr / testing / schema / types / contracts）
 ├── registry/
 │   └── community-index.json          # 社区业务插件 / Skill / MCP 发现索引
 ├── AGENTS.md                         # AI 与开发者统一入口

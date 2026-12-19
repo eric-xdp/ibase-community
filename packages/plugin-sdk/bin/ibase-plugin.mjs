@@ -9,6 +9,7 @@
  *   ibase-plugin pack <pluginDir> [--out <file.zip>]
  *   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
  *   ibase-plugin dev <pluginDir> [--client <path-to-Ibase.exe>]
+ *     （默认拉起当前源码客户端；--client / IBASE_CLIENT_BIN 仅用于发版验收的安装版）
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -3491,6 +3492,99 @@ ibase-plugin pack . --out ./${id}-0.1.0.zip
   return { dir: targetDir, template, ...summary };
 }
 
+const SDK_PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function compareSemver(a, b) {
+  const pa = String(a || '').trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  const pb = String(b || '').trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!pa || !pb) return null;
+  for (let i = 1; i <= 3; i += 1) {
+    const na = Number(pa[i]);
+    const nb = Number(pb[i]);
+    if (na !== nb) return na > nb ? 1 : -1;
+  }
+  return 0;
+}
+
+function readJsonFile(filePath, label) {
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    fail(`无法读取${label}：${filePath}（${err instanceof Error ? err.message : String(err)}）`);
+  }
+}
+
+/**
+ * 解析当前源码客户端根目录。
+ * 优先 IBASE_CLIENT_DIR，否则从 SDK 包位置向上找 ../..（要求 scripts/dev-profile.mjs 存在且根 package.json.name === 'ibase-client'）。
+ * 找不到时返回 undefined，调用方必须直接失败，禁止回退到自动探测已安装客户端。
+ */
+export function resolveSourceClientRoot() {
+  const envDir = process.env.IBASE_CLIENT_DIR?.trim();
+  const candidates = envDir
+    ? [{ source: 'IBASE_CLIENT_DIR', dir: path.resolve(envDir) }]
+    : [{ source: 'SDK 源码仓上级目录', dir: path.resolve(SDK_PACKAGE_ROOT, '..', '..') }];
+  for (const cand of candidates) {
+    const profileScript = path.join(cand.dir, 'scripts', 'dev-profile.mjs');
+    const pkgPath = path.join(cand.dir, 'package.json');
+    if (!existsSync(profileScript) || !existsSync(pkgPath)) continue;
+    let name;
+    try {
+      name = JSON.parse(readFileSync(pkgPath, 'utf8'))?.name;
+    } catch {
+      continue;
+    }
+    if (name !== 'ibase-client') continue;
+    return cand.dir;
+  }
+  if (envDir) {
+    fail(`IBASE_CLIENT_DIR 指向的不是源码客户端根目录：${path.resolve(envDir)}（需存在 scripts/dev-profile.mjs 且 package.json.name 为 ibase-client）`);
+  }
+  return undefined;
+}
+
+function assertPluginCompatibilityForSource(pluginDir, clientVersion) {
+  const manifestPath = path.join(pluginDir, 'plugin.json');
+  if (!existsSync(manifestPath)) fail(`插件缺少 plugin.json：${manifestPath}`);
+  const manifest = readJsonFile(manifestPath, ' plugin.json');
+  const compatibility = manifest?.compatibility || {};
+  const minHostVersion = compatibility.minHostVersion;
+  if (minHostVersion !== undefined) {
+    const cmp = compareSemver(minHostVersion, clientVersion);
+    if (cmp === null) {
+      fail(`plugin.json compatibility.minHostVersion 不是合法 SemVer：${minHostVersion}`);
+    }
+    if (cmp > 0) {
+      fail(`插件要求宿主版本 >= ${minHostVersion}，当前源码客户端版本为 ${clientVersion}，请先升级 ibase-client。`);
+    }
+  }
+  const contractVersion = compatibility.contractVersion;
+  if (typeof contractVersion !== 'number') {
+    fail(`plugin.json 缺少合法的 compatibility.contractVersion（应为 1 或 2，当前为 ${contractVersion}）。`);
+  }
+  if (contractVersion > 2) {
+    fail(`插件声明的 contractVersion=${contractVersion} 高于当前宿主支持的上限 2，请升级 ibase-client 或降级插件契约。`);
+  }
+}
+
+function launchSourceClient(pluginDir, clientRoot) {
+  const clientPkg = readJsonFile(path.join(clientRoot, 'package.json'), ' 客户端 package.json');
+  const sdkPkg = readJsonFile(path.join(SDK_PACKAGE_ROOT, 'package.json'), ' SDK package.json');
+  const contractPath = path.join(SDK_PACKAGE_ROOT, 'contract.json');
+  const contractHash = existsSync(contractPath)
+    ? (readJsonFile(contractPath, ' contract.json')?.sdkHash || '(missing)')
+    : '(missing)';
+  assertPluginCompatibilityForSource(pluginDir, clientPkg.version);
+  console.log(`[ibase-plugin] source client ${clientRoot} host=${clientPkg.version} sdk=${sdkPkg.version} contract=${contractHash}`);
+  const devProfile = path.join(clientRoot, 'scripts', 'dev-profile.mjs');
+  const child = spawn(
+    process.execPath,
+    [devProfile, 'dev', '--plugin', pluginDir],
+    { cwd: clientRoot, stdio: 'inherit' },
+  );
+  child.on('exit', (code) => process.exit(code ?? 0));
+}
+
 export function detectInstalledIbaseClient(explicitPath) {
   if (explicitPath) {
     const resolved = path.resolve(explicitPath);
@@ -3832,6 +3926,8 @@ Usage:
   ibase-plugin pack <pluginDir> [--out <file.zip>]
   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
   ibase-plugin dev <pluginDir> [--client <path-to-Ibase.exe>]
+    默认使用当前 SDK 源码所在客户端仓的源码客户端（scripts/dev-profile.mjs）；
+    仅当显式传入 --client 或设置 IBASE_CLIENT_BIN 时才使用安装版客户端（发版验收场景）。
 `);
 }
 
@@ -3903,14 +3999,25 @@ async function main() {
   if (cmd === 'dev') {
     const dir = path.resolve(positionals[0] || '.');
     const summary = validatePluginDirectory(dir);
-    const clientBin = detectInstalledIbaseClient(typeof flags.client === 'string' ? flags.client : undefined);
-    if (!clientBin) {
-      fail('未检测到已安装的 Ibase 客户端。请通过 --client <Ibase.exe路径> 或环境变量 IBASE_CLIENT_BIN 指定，或直接运行：Ibase.exe --dev-plugin "' + dir + '"');
+    const explicitClient = typeof flags.client === 'string' ? flags.client : undefined;
+    const envClient = process.env.IBASE_CLIENT_BIN?.trim() || undefined;
+    if (explicitClient || envClient) {
+      // 安装版客户端仅允许在显式指定（--client / IBASE_CLIENT_BIN）时使用，用于发版验收。
+      const clientBin = detectInstalledIbaseClient(explicitClient || envClient);
+      if (!clientBin) {
+        fail(`指定的安装版客户端不存在：${explicitClient || envClient}。请检查 --client / IBASE_CLIENT_BIN。`);
+      }
+      console.log(`Launching Ibase dev host for ${summary.id}@${summary.version}:`);
+      console.log(`  ${clientBin} --dev-plugin "${dir}"`);
+      const child = spawn(clientBin, ['--dev-plugin', dir], { detached: true, stdio: 'ignore' });
+      child.unref();
+      return;
     }
-    console.log(`Launching Ibase dev host for ${summary.id}@${summary.version}:`);
-    console.log(`  ${clientBin} --dev-plugin "${dir}"`);
-    const child = spawn(clientBin, ['--dev-plugin', dir], { detached: true, stdio: 'ignore' });
-    child.unref();
+    const clientRoot = resolveSourceClientRoot();
+    if (!clientRoot) {
+      fail('未找到 ibase-client 源码客户端根目录。请设置 IBASE_CLIENT_DIR 指向源码客户端仓，或显式传入 --client <Ibase.exe路径>（仅发版验收使用安装版）。');
+    }
+    launchSourceClient(dir, clientRoot);
     return;
   }
   fail(`Unknown command: ${cmd}`);
