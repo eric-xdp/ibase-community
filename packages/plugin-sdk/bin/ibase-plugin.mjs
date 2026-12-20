@@ -8,8 +8,8 @@
  *   ibase-plugin validate <pluginDir>
  *   ibase-plugin pack <pluginDir> [--out <file.zip>]
  *   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
- *   ibase-plugin dev <pluginDir> [--client <path-to-Ibase.exe>]
- *     （默认拉起当前源码客户端；--client / IBASE_CLIENT_BIN 仅用于发版验收的安装版）
+ *   ibase-plugin dev <pluginDir> [--profile <name>] [--client <path-to-Ibase.exe>]
+ *     （默认拉起当前源码客户端并按插件 id 自动派生 profile；--client / IBASE_CLIENT_BIN 仅用于发版验收的安装版）
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -3567,7 +3567,35 @@ function assertPluginCompatibilityForSource(pluginDir, clientVersion) {
   }
 }
 
-function launchSourceClient(pluginDir, clientRoot) {
+const DEV_PROFILE_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,47}$/i;
+
+export function deriveDevProfileName(pluginId) {
+  const raw = typeof pluginId === 'string' ? pluginId.trim().toLowerCase() : '';
+  const cleaned = raw
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[^a-z0-9]+/, '')
+    .replace(/[-._]+$/, '');
+  if (!cleaned) return 'dev';
+  const candidate = `plugin-${cleaned}`.slice(0, 48).replace(/[-._]+$/, '');
+  return DEV_PROFILE_NAME_RE.test(candidate) ? candidate : 'dev';
+}
+
+export function resolveDevProfileName(explicitProfile, pluginId) {
+  if (explicitProfile === undefined) {
+    return deriveDevProfileName(pluginId);
+  }
+  if (typeof explicitProfile !== 'string' || !explicitProfile.trim()) {
+    fail('Invalid --profile value: expected a non-empty name using letters, digits, ., _, - (max 48 chars).');
+  }
+  const trimmed = explicitProfile.trim();
+  if (!DEV_PROFILE_NAME_RE.test(trimmed)) {
+    fail(`Invalid --profile value "${trimmed}". Use letters, digits, ., _, - (max 48 chars).`);
+  }
+  return trimmed;
+}
+
+function launchSourceClient(pluginDir, clientRoot, options = {}) {
   const clientPkg = readJsonFile(path.join(clientRoot, 'package.json'), ' 客户端 package.json');
   const sdkPkg = readJsonFile(path.join(SDK_PACKAGE_ROOT, 'package.json'), ' SDK package.json');
   const contractPath = path.join(SDK_PACKAGE_ROOT, 'contract.json');
@@ -3575,11 +3603,12 @@ function launchSourceClient(pluginDir, clientRoot) {
     ? (readJsonFile(contractPath, ' contract.json')?.sdkHash || '(missing)')
     : '(missing)';
   assertPluginCompatibilityForSource(pluginDir, clientPkg.version);
-  console.log(`[ibase-plugin] source client ${clientRoot} host=${clientPkg.version} sdk=${sdkPkg.version} contract=${contractHash}`);
+  const profileName = resolveDevProfileName(options.profileName, options.pluginId);
+  console.log(`[ibase-plugin] source client ${clientRoot} profile=${profileName} host=${clientPkg.version} sdk=${sdkPkg.version} contract=${contractHash}`);
   const devProfile = path.join(clientRoot, 'scripts', 'dev-profile.mjs');
   const child = spawn(
     process.execPath,
-    [devProfile, 'dev', '--plugin', pluginDir],
+    [devProfile, profileName, '--plugin', pluginDir],
     { cwd: clientRoot, stdio: 'inherit' },
   );
   child.on('exit', (code) => process.exit(code ?? 0));
@@ -3925,8 +3954,8 @@ Usage:
   ibase-plugin validate <pluginDir>
   ibase-plugin pack <pluginDir> [--out <file.zip>]
   ibase-plugin build-feed --dir <pluginsDir> --base-url <downloadBaseUrl> [--out <catalog.json>] [--artifacts-dir <dir>] [--policy-file <policies.json>]
-  ibase-plugin dev <pluginDir> [--client <path-to-Ibase.exe>]
-    默认使用当前 SDK 源码所在客户端仓的源码客户端（scripts/dev-profile.mjs）；
+  ibase-plugin dev <pluginDir> [--profile <name>] [--client <path-to-Ibase.exe>]
+    默认使用当前 SDK 源码所在客户端仓的源码客户端（scripts/dev-profile.mjs），未传 --profile 时按插件 id 自动派生独立 profile；
     仅当显式传入 --client 或设置 IBASE_CLIENT_BIN 时才使用安装版客户端（发版验收场景）。
 `);
 }
@@ -3999,6 +4028,7 @@ async function main() {
   if (cmd === 'dev') {
     const dir = path.resolve(positionals[0] || '.');
     const summary = validatePluginDirectory(dir);
+    const profileName = resolveDevProfileName(flags.profile, summary.id);
     const explicitClient = typeof flags.client === 'string' ? flags.client : undefined;
     const envClient = process.env.IBASE_CLIENT_BIN?.trim() || undefined;
     if (explicitClient || envClient) {
@@ -4017,7 +4047,7 @@ async function main() {
     if (!clientRoot) {
       fail('未找到 ibase-client 源码客户端根目录。请设置 IBASE_CLIENT_DIR 指向源码客户端仓，或显式传入 --client <Ibase.exe路径>（仅发版验收使用安装版）。');
     }
-    launchSourceClient(dir, clientRoot);
+    launchSourceClient(dir, clientRoot, { profileName, pluginId: summary.id });
     return;
   }
   fail(`Unknown command: ${cmd}`);
