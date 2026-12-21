@@ -6556,22 +6556,39 @@
       "errorHint": "url|credentialsAction"
     },
     {
-      "id": "invalid-mcp-http-non-https-url",
-      "description": "Rejects HTTP mcpServers[] entry with non-https URL",
-      "expectValid": false,
+      "id": "valid-mcp-http-plain-url",
+      "description": "Accepts HTTP mcpServers[] entry with http:// URL",
+      "expectValid": true,
       "manifestPatch": {
         "contributes": {
           "mcpServers": [
             {
-              "id": "http-insecure",
-              "name": "Insecure HTTP MCP",
+              "id": "http-plain",
+              "name": "Plain HTTP MCP",
               "transport": "http",
               "url": "http://mcp.example.com/v1"
             }
           ]
         }
+      }
+    },
+    {
+      "id": "invalid-mcp-http-non-http-url",
+      "description": "Rejects HTTP mcpServers[] entry with non-http(s) URL scheme",
+      "expectValid": false,
+      "manifestPatch": {
+        "contributes": {
+          "mcpServers": [
+            {
+              "id": "http-ftp-scheme",
+              "name": "Invalid Scheme MCP",
+              "transport": "http",
+              "url": "ftp://mcp.example.com/v1"
+            }
+          ]
+        }
       },
-      "errorHint": "url|https"
+      "errorHint": "url|http"
     },
     {
       "id": "invalid-mcp-http-embedded-credentials-url",

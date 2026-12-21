@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "sdkVersion": "3.2.7",
-  "sdkHash": "sha256:ec5c6486d6674a659d40bbc31d4b94919a88fb28a445afe3bfd2e6df3e3a1dd1",
+  "sdkVersion": "3.2.8",
+  "sdkHash": "sha256:045b0d075e9083bd77638b3bf884c9aeb4c15568a38f5f719d564ce031f19b17",
   "specHash": "sha256:0c0ee0ab62c232e9777ad445479ce148bc66aa0a70193241a913f02979b49c51",
-  "hostVersion": "0.3.0",
-  "sourceCommit": "ac6f5b627158fc2f74f1361038abea28222bd39a",
-  "generatedAt": "2026-12-20T14:28:15.417Z"
+  "hostVersion": "0.3.1",
+  "sourceCommit": "7c0ed03194b74b76f0494650bdbc018910cabe40",
+  "generatedAt": "2026-12-21T10:59:57.273Z"
 }

@@ -851,7 +851,7 @@
               "transport": {
                 "type": "string",
                 "enum": ["http", "stdio"],
-                "description": "MCP wire transport ('http' for remote HTTPS streamable HTTP, 'stdio' for local subprocess)."
+                "description": "MCP wire transport ('http' for remote HTTP/HTTPS streamable HTTP, 'stdio' for local subprocess)."
               },
               "exposure": {
                 "type": "string",
@@ -861,9 +861,9 @@
               },
               "url": {
                 "type": "string",
-                "pattern": "^https://",
+                "pattern": "^https?://",
                 "maxLength": 2048,
-                "description": "Remote HTTPS MCP endpoint URL (transport === 'http' only; no embedded credentials). For 'http', either 'url' or 'credentialsAction' MUST be declared."
+                "description": "Remote HTTP/HTTPS MCP endpoint URL (transport === 'http' only; no embedded credentials). For 'http', either 'url' or 'credentialsAction' MUST be declared."
               },
               "command": {
                 "type": "string",

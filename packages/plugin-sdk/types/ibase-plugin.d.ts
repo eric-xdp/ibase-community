@@ -202,7 +202,7 @@ export interface PluginMcpServerContribution {
   name: string;
   /** Optional concise description (1..200 clean chars). */
   description?: string;
-  /** Wire transport: remote HTTPS streamable HTTP ('http') or local stdio subprocess ('stdio'). */
+  /** Wire transport: remote HTTP/HTTPS streamable HTTP ('http') or local stdio subprocess ('stdio'). */
   transport: PluginMcpServerTransport;
   /**
    * Default 'federated': NEVER flat-injected into Agent context; indexed into unified
@@ -210,7 +210,7 @@ export interface PluginMcpServerContribution {
    * 'passthrough' opts into direct MCP projection where permitted by host policy.
    */
   exposure?: PluginMcpServerExposure;
-  /** Remote HTTPS endpoint URL (transport === 'http' only; for 'http', either url or credentialsAction MUST be declared). */
+  /** Remote HTTP/HTTPS endpoint URL (transport === 'http' only; for 'http', either url or credentialsAction MUST be declared). */
   url?: string;
   /** Executable command for local stdio server (required when transport === 'stdio', disallowed for 'http'). */
   command?: string;
@@ -240,7 +240,7 @@ export interface PluginMcpServerCredentialsRequest {
 
 export interface PluginMcpServerCredentialsResponse {
   serverId: string;
-  /** Optional dynamic HTTPS endpoint URL (supplies or overrides static url for http transport). */
+  /** Optional dynamic HTTP/HTTPS endpoint URL (supplies or overrides static url for http transport). */
   url?: string;
   /** Optional dynamic HTTP headers kept in host memory only and never logged. */
   headers?: Record<string, string>;

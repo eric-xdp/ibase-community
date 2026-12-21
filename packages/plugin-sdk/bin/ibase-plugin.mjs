@@ -330,9 +330,6 @@ function parseConnectorUrl(raw, label) {
   if (isSdkCloudMetadataOrUnsafeHost(parsed.hostname)) {
     fail(`Invalid ${label}: forbidden cloud metadata or unsafe host`);
   }
-  if (parsed.protocol === 'http:' && isSdkLoopbackHost(parsed.hostname)) {
-    fail(`Invalid ${label}: loopback http:// is not allowed in plugin manifest`);
-  }
   return parsed;
 }
 
@@ -354,8 +351,8 @@ function parseHttpsUrl(raw, label) {
   } catch {
     fail(`Invalid ${label}: malformed URL`);
   }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    fail(`Invalid ${label}: must be https:// without credentials`);
+  if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.hostname || parsed.username || parsed.password) {
+    fail(`Invalid ${label}: must be http:// or https:// without credentials`);
   }
   return parsed;
 }
@@ -2498,7 +2495,7 @@ export default {
       // 生产环境请从受控连接凭据库或短期 Token 交换接口签发，严禁在源码中硬编码密钥或写入日志。
       const storedUrl = await ctx?.storage?.get?.('provider:baseUrl');
       const storedToken = await ctx?.storage?.get?.('provider:token');
-      const baseUrl = typeof storedUrl === 'string' && storedUrl.startsWith('https://')
+      const baseUrl = typeof storedUrl === 'string' && /^https?:\/\//i.test(storedUrl)
         ? storedUrl
         : DEFAULT_BASE_URL;
       const key = typeof storedToken === 'string' && storedToken.trim()

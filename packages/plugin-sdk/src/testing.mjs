@@ -1016,7 +1016,7 @@ function assertCond(condition, message) {
   }
 }
 
-function validateSafeUrl(raw, label, { allowHttpLocalhost = false } = {}) {
+function validateSafeUrl(raw, label, _opts = {}) {
   assertCond(
     typeof raw === 'string' && raw.length > 0 && raw.length <= 2048 && !CONTRACT_URL_UNSAFE_RE.test(raw),
     `${label}: must be a clean URL string (<= 2048 chars)`,
@@ -1028,14 +1028,11 @@ function validateSafeUrl(raw, label, { allowHttpLocalhost = false } = {}) {
     throw new Error(`${label}: malformed URL`);
   }
   assertCond(!parsed.username && !parsed.password, `${label}: embedded URL credentials are forbidden`);
-  if (parsed.protocol === 'https:') {
+  if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
     assertCond(Boolean(parsed.hostname), `${label}: missing hostname`);
     return parsed;
   }
-  if (allowHttpLocalhost && parsed.protocol === 'http:' && LOCALHOST_HOSTS.has(parsed.hostname.toLowerCase())) {
-    return parsed;
-  }
-  throw new Error(`${label}: unsafe URL protocol or host (must be https://${allowHttpLocalhost ? ' or http://localhost' : ''})`);
+  throw new Error(`${label}: unsafe URL protocol or host (must be http:// or https://)`);
 }
 
 function validateHeadersRecord(headers, label, maxEntries = 32) {
